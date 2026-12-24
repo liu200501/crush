@@ -47,6 +47,13 @@ type ActionSelectModel struct {
 	ReAuthenticate bool
 }
 
+// ActionSelectProvider is a message indicating a provider has been selected
+// in the provider picker. The model picker should then open limited to that
+// provider's models.
+type ActionSelectProvider struct {
+	ProviderID string
+}
+
 // Messages for commands
 type (
 	ActionNewSession              struct{}

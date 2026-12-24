@@ -64,6 +64,9 @@
     "Loading sessions…": "正在加载会话…",
     "No sessions yet.": "还没有会话。"
   },
+  "internal/ui/dialog/models_item.go": {
+    "Configured": "已配置"
+  },
   "internal/ui/dialog/models.go": {
     "Large Task": "大任务",
     "Small Task": "小任务",

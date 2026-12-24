@@ -3239,6 +3239,11 @@ func (m *UI) handleDialogAction(action dialog.Action) tea.Cmd {
 		cmds = append(cmds, m.initializeProject())
 		m.dialog.CloseDialog(dialog.CommandsID)
 
+	case dialog.ActionSelectProvider:
+		m.dialog.CloseDialog(dialog.ProvidersID)
+		if cmd := m.openModelsDialogForProvider(msg.ProviderID); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 	case dialog.ActionSelectModel:
 		if cmd := m.handleSelectModel(msg); cmd != nil {
 			cmds = append(cmds, cmd)
@@ -3766,7 +3771,13 @@ func (m *UI) handleKeyPressMsg(msg tea.KeyPressMsg) tea.Cmd {
 			}
 			return true
 		case key.Matches(msg, m.keyMap.Models):
-			if cmd := m.openModelsDialog(); cmd != nil {
+			if m.state == uiOnboarding {
+				if cmd := m.openModelsDialog(); cmd != nil {
+					cmds = append(cmds, cmd)
+				}
+				return true
+			}
+			if cmd := m.openProvidersDialog(); cmd != nil {
 				cmds = append(cmds, cmd)
 			}
 			return true
@@ -6657,6 +6668,10 @@ func (m *UI) openDialog(id string) tea.Cmd {
 		if cmd := m.openModelsDialog(); cmd != nil {
 			cmds = append(cmds, cmd)
 		}
+	case dialog.ProvidersID:
+		if cmd := m.openProvidersDialog(); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 	case dialog.CommandsID:
 		if cmd := m.openCommandsDialog(); cmd != nil {
 			cmds = append(cmds, cmd)
@@ -6732,6 +6747,41 @@ func (m *UI) openModelsDialog() tea.Cmd {
 	}
 
 	m.dialog.OpenDialog(modelsDialog)
+
+	return nil
+}
+
+// openModelsDialogForProvider opens the models dialog limited to a single
+// provider, used after the user picks a provider in the provider picker.
+func (m *UI) openModelsDialogForProvider(providerID string) tea.Cmd {
+	if m.dialog.ContainsDialog(dialog.ModelsID) {
+		// Bring to front
+		m.dialog.BringToFront(dialog.ModelsID)
+		return nil
+	}
+
+	modelsDialog, err := dialog.NewModels(m.com, false)
+	if err != nil {
+		return util.ReportError(err)
+	}
+	if err := modelsDialog.SetProviderFilter(providerID); err != nil {
+		return util.ReportError(err)
+	}
+
+	m.dialog.OpenDialog(modelsDialog)
+
+	return nil
+}
+
+// openProvidersDialog opens the configured provider picker dialog.
+func (m *UI) openProvidersDialog() tea.Cmd {
+	if m.dialog.ContainsDialog(dialog.ProvidersID) {
+		m.dialog.BringToFront(dialog.ProvidersID)
+		return nil
+	}
+
+	providersDialog := dialog.NewProviders(m.com)
+	m.dialog.OpenDialog(providersDialog)
 
 	return nil
 }

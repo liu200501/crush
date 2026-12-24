@@ -99,6 +99,9 @@ type Models struct {
 	isOnboarding bool
 
 	modelType ModelType
+	// providerFilter, when non-empty, limits the list to models from this
+	// provider only. Set when the user picked a provider beforehand.
+	providerFilter string
 
 	keyMap struct {
 		Tab      key.Binding
@@ -192,6 +195,13 @@ func (m *Models) ReloadProviders() error {
 		m.list.ScrollToSelected()
 	}
 	return nil
+}
+
+// SetProviderFilter limits the dialog to models from the given provider and
+// rebuilds the list. An empty ID shows every provider.
+func (m *Models) SetProviderFilter(providerID string) error {
+	m.providerFilter = providerID
+	return m.setProviderItems()
 }
 
 // HandleMsg implements Dialog.
@@ -466,6 +476,9 @@ func (m *Models) setProviderItems() error {
 		if p.Disable {
 			continue
 		}
+		if m.providerFilter != "" && id != m.providerFilter {
+			continue
+		}
 
 		// Check if this provider is not in the known providers list
 		if !slices.ContainsFunc(knownProviders, containsProviderFunc(id)) {
@@ -521,6 +534,9 @@ func (m *Models) setProviderItems() error {
 	// Providers already has Hyper at the front of the list.
 	for _, provider := range knownProviders {
 		providerID := string(provider.ID)
+		if m.providerFilter != "" && providerID != m.providerFilter {
+			continue
+		}
 		if addedProviders[providerID] {
 			continue
 		}
@@ -586,7 +602,7 @@ func (m *Models) setProviderItems() error {
 		groups = append(groups, group)
 	}
 
-	if len(recentItems) > 0 {
+	if len(recentItems) > 0 && m.providerFilter == "" {
 		recentGroup := NewModelGroup(t, "Recently used", false)
 
 		// Unlisted models are skipped, not pruned, so one whose provider is
