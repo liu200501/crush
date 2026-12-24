@@ -40,6 +40,16 @@ jobs:
         shell: pwsh
         run: python scripts/zh-cn/localize.py
 
+      - name: 修正版本号注入优先级
+        shell: pwsh
+        run: |
+          $p = "internal/version/version.go"
+          $src = Get-Content -Raw -Encoding UTF8 $p
+          $old = 'if mainVersion != "" && mainVersion != "(devel)" {'
+          $new = 'if Version == "devel" && mainVersion != "" && mainVersion != "(devel)" {'
+          if (-not $src.Contains($old)) { throw "version.go 未找到预期片段" }
+          Set-Content -NoNewline -Encoding UTF8 $p ($src.Replace($old, $new))
+
       - name: 构建单文件 exe
         shell: pwsh
         env:
