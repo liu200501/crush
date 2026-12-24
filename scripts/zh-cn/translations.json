@@ -1,0 +1,485 @@
+{
+  "internal/ui/dialog/commands.go": {
+    "Commands": "命令",
+    "Type to filter": "输入以筛选",
+    "next item": "下一项",
+    "previous item": "上一项",
+    "switch selection": "切换选项",
+    "switch selection prev": "反向切换选项",
+    " Generating Prompt...": " 正在生成提示词...",
+    "New Session": "新建会话",
+    "Sessions": "会话列表",
+    "Switch Model": "切换模型",
+    "Compact Session": "压缩会话",
+    "Compact (Preview First)": "压缩（先预览）",
+    "Keep Checkpoint": "保留检查点",
+    "Discard Checkpoint": "放弃检查点",
+    "Restore Checkpoint": "恢复检查点",
+    "Enable": "启用",
+    "Disable": "禁用",
+    " Thinking Mode": "思考模式",
+    "Select Reasoning Effort": "选择推理强度",
+    "Toggle Sidebar": "切换侧边栏",
+    "Open File Picker": "打开文件选择器",
+    "Open External Editor": "用外部编辑器打开",
+    "Enable Docker MCP Catalog": "启用 Docker MCP 目录",
+    "Disable Docker MCP Catalog": "禁用 Docker MCP 目录",
+    "Toggle MCPs": "切换 MCP 开关",
+    "Toggle Skills": "切换技能开关",
+    "Toggle To-Dos/Queue": "切换待办/队列",
+    "Toggle Queue": "切换队列",
+    "Toggle To-Dos": "切换待办",
+    "Notification Style": "通知样式",
+    "Switch Mode": "切换模式",
+    "Toggle Yolo Mode": "切换 YOLO 模式",
+    "Toggle Sysadmin Mode": "切换管理员模式",
+    "Toggle Help": "切换帮助",
+    "Initialize Project": "初始化项目",
+    "Disable Background Color": "关闭背景色",
+    "Enable Background Color": "开启背景色",
+    "Disable Mouse": "禁用鼠标",
+    "Enable Mouse": "启用鼠标",
+    "Themes": "主题",
+    "Channels": "渠道",
+    "Terminals": "终端",
+    "Quit": "退出"
+  },
+  "internal/ui/dialog/quit.go": {
+    "Are you sure you want to quit?": "确定要退出吗？",
+    "To quit without confirmation": "跳过确认直接退出",
+    "press ctrl+c twice.": "连按两次 ctrl+c。",
+    "switch options": "切换选项",
+    "Yep!": "好的！",
+    "subagents are": "后台子智能体",
+    "subagent is": "后台子智能体",
+    "%d %s still running and will be cut off.": "有 %d 个%s仍在运行，退出后会被中止。"
+  },
+  "internal/ui/dialog/sessions.go": {
+    "Enter session name": "输入会话名称",
+    "next item": "下一项",
+    "previous item": "上一项",
+    "Agent is busy, please wait...": "智能体正忙，请稍候...",
+    "Delete this session?": "删除这个会话？",
+    "Rename this session?": "重命名这个会话？",
+    "Loading sessions…": "正在加载会话…",
+    "No sessions yet.": "还没有会话。"
+  },
+  "internal/ui/dialog/models.go": {
+    "Large Task": "大任务",
+    "Small Task": "小任务",
+    "Find your fave": "挑选你喜欢的",
+    "Choose a model for large, complex tasks": "为复杂的大任务选择模型",
+    "Choose a model for small, simple tasks": "为简单的小任务选择模型",
+    "toggle type": "切换类型",
+    "next item": "下一项",
+    "previous item": "上一项",
+    "To start, let's choose a provider and model.": "先选择一个提供商和模型。",
+    "Switch Model": "切换模型",
+    "No models available.": "没有可用模型。",
+    "failed to get providers: %w": "获取提供商失败：%w",
+    "Listing the previously known providers": "正在列出之前已知的提供商",
+    "Sign in to view the models": "登录后查看模型",
+    "Recently used": "最近使用"
+  },
+  "internal/ui/dialog/permissions.go": {
+    "Allow": "允许",
+    "Allow for Session": "本次会话内允许",
+    "Deny": "拒绝",
+    "next option": "下一个选项",
+    "stop asking me": "别再问我",
+    "approve this one": "仅批准这一次",
+    "allow session": "本次会话内允许",
+    "toggle diff view": "切换差异视图",
+    "toggle fullscreen": "切换全屏",
+    "scroll up": "向上滚动",
+    "scroll down": "向下滚动",
+    "scroll left": "向左滚动",
+    "scroll right": "向右滚动"
+  },
+  "internal/ui/dialog/permissions_layout.go": {
+    "Permission Required": "需要授权",
+    "Allow ": "允许 ",
+    " for ": " 用于 ",
+    "Session": "会话",
+    " takes it back)": " 可收回控制权）",
+    "handing your terminal to the agent: it gets the keyboard, you watch (": "把终端交给智能体：由它接管键盘，你只能观看（",
+    "typing into a running interactive terminal": "正在向运行中的交互式终端输入"
+  },
+  "internal/ui/dialog/permissions_content.go": {
+    "URL: %s\\nFile: %s": "URL: %s\\n文件: %s",
+    "\\nTimeout: %ds": "\\n超时: %ds",
+    "URL: %s\\n\\nPrompt: %s": "URL: %s\\n\\n提示词: %s",
+    "Prompt: %s": "提示词: %s",
+    "File: %s": "文件: %s",
+    "\\nStarting from line: %d": "\\n起始行: %d",
+    "\\nLines to read: %d": "\\n读取行数: %d",
+    "Directory: %s": "目录: %s",
+    "\\nIgnore patterns: %s": "\\n忽略规则: %s"
+  },
+  "internal/ui/dialog/mode_menu.go": {
+    "Prompts before making edits and running commands.": "编辑和运行命令前会先询问。",
+    "Plans work with you before writing code.": "写代码前先与你一起规划。",
+    "Never asks for permission, but blocks dangerous commands.": "从不询问权限，但会拦截危险命令。",
+    "Never asks for permission. Blocks nothing. Use carefully.": "从不询问权限，也不拦截任何命令。请谨慎使用。",
+    "YOLO MODE": "YOLO 模式",
+    "Set default": "设为默认",
+    "set default": "设为默认",
+    "(again to confirm)": "（再按一次确认）",
+    "Sysadmin never asks and blocks nothing. Do that again to start every session in it.": "管理员模式不询问也不拦截。再执行一次，以后每个会话都以此模式启动。"
+  },
+  "internal/ui/dialog/notifications.go": {
+    "Automatically detect the best backend": "自动选择最佳通知方式",
+    "Use system notifications (macOS/Linux/Windows)": "使用系统通知（macOS/Linux/Windows）",
+    "Turn off notifications": "关闭通知",
+    "Type to filter": "输入以筛选",
+    "next item": "下一项",
+    "previous item": "上一项",
+    "Notification Style": "通知样式"
+  },
+  "internal/ui/dialog/reasoning.go": {
+    "Type to filter": "输入以筛选",
+    "next item": "下一项",
+    "previous item": "上一项",
+    "Select Reasoning Effort": "选择推理强度",
+    "agent configuration not found": "未找到智能体配置",
+    "model configuration not found": "未找到模型配置",
+    "no reasoning levels available": "没有可用的推理强度"
+  },
+  "internal/ui/dialog/filepicker.go": {
+    "move down": "向下移动",
+    "move up": "向上移动",
+    "move forward": "前进",
+    "move backward": "后退",
+    "Add Image": "添加图片",
+    "Empty directory": "空目录",
+    "No preview": "无预览"
+  },
+  "internal/ui/dialog/channels.go": {
+    "not enabled": "未启用",
+    "Type to filter": "输入以筛选",
+    "No channels.": "暂无渠道。"
+  },
+  "internal/ui/dialog/mcp_toggles.go": {
+    "Toggle MCPs": "切换 MCP 开关",
+    "No MCP servers configured.": "未配置 MCP 服务器。"
+  },
+  "internal/ui/dialog/skills_toggles.go": {
+    "Toggle Skills": "切换技能开关",
+    "No skills configured.": "未配置技能。"
+  },
+  "internal/ui/dialog/theme.go": {
+    "Type to filter": "输入以筛选",
+    "next item": "下一项",
+    "previous item": "上一项",
+    "(overridden)": "（已覆盖）",
+    "Delete this theme?": "删除这个主题？",
+    "Rename this theme?": "重命名这个主题？",
+    "New Theme…": "新建主题…"
+  },
+  "internal/ui/dialog/theme_new.go": {
+    "New Theme": "新建主题"
+  },
+  "internal/ui/dialog/theme_editor.go": {
+    "Edit Theme: %s": "编辑主题：%s"
+  },
+  "internal/ui/dialog/picker_layout.go": {
+    "No matches.": "没有匹配项。"
+  },
+  "internal/ui/dialog/attachment_preview.go": {
+    "No preview for this file.": "此文件无法预览。"
+  },
+  "internal/ui/dialog/api_key_input.go": {
+    "Paste your key...": "粘贴你的密钥...",
+    "This will be written in your global configuration:": "将写入你的全局配置：",
+    "%s Key": "%s 密钥",
+    "save & continue": "保存并继续",
+    "failed to save API key: %w": "保存 API 密钥失败：%w"
+  },
+  "internal/ui/dialog/auth_method.go": {
+    "API Key": "API 密钥",
+    "How would you like to authenticate?": "选择认证方式",
+    "Authenticate with ": "使用以下方式认证："
+  },
+  "internal/ui/dialog/auth_common.go": {
+    "Authentication successful!": "认证成功！",
+    "Authentication failed.": "认证失败。"
+  },
+  "internal/ui/dialog/mcp_auth.go": {
+    "open browser": "打开浏览器",
+    "copy url": "复制链接",
+    "URL copied to clipboard": "链接已复制到剪贴板",
+    "Authenticate with %s": "使用 %s 认证",
+    "Waiting for authorization...": "等待授权中..."
+  },
+  "internal/ui/dialog/question_confirm.go": {
+    "not yet": "还没有",
+    "Ready to go?": "准备好了吗？",
+    "%d %s unanswered": "还有 %d 个%s未回答",
+    "Yup!": "好的！",
+    "Not yet": "还没有",
+    "(not answered)": "（未回答）"
+  },
+  "internal/ui/dialog/question_editor.go": {
+    "Something else?": "其他内容？",
+    "Add a note...": "添加备注..."
+  },
+  "internal/ui/dialog/question_form.go": {
+    "prev tab": "上一页",
+    "next tab": "下一页",
+    "answer questions": "回答问题",
+    "(%d/%d answered)": "（已回答 %d/%d）"
+  },
+  "internal/ui/dialog/question_freetext.go": {
+    "Type your answer...": "输入你的回答..."
+  },
+  "internal/ui/dialog/question_multi.go": {
+    "save note": "保存备注"
+  },
+  "internal/ui/dialog/question_single.go": {
+    "quick select": "快速选择",
+    "save note": "保存备注"
+  },
+  "internal/ui/dialog/question_yesno.go": {
+    "save note": "保存备注"
+  },
+  "internal/ui/dialog/plan_handoff_inline.go": {
+    "Ready to start coding?": "准备开始写代码了吗？",
+    "What should change?": "需要改动什么？",
+    "Describe the changes...": "描述需要做的改动...",
+    "start coding": "开始写代码",
+    "yolo coding": "YOLO 编码",
+    "revise plan": "修改计划",
+    "Start coding": "开始写代码",
+    "Code with YOLO": "以 YOLO 模式编码",
+    "Revise plan": "修改计划",
+    "Selected text copied to clipboard": "选中文本已复制到剪贴板"
+  },
+  "internal/ui/dialog/checkpoint_handoff_inline.go": {
+    "Keep this checkpoint?": "保留这个检查点？",
+    "What should the next one do differently?": "下一次要换什么做法？",
+    "Describe what to change...": "描述要改什么...",
+    "redo with notes": "带备注重做",
+    "Redo with notes": "带备注重做"
+  },
+  "internal/ui/dialog/arguments.go": {
+    "Generating prompt...": "正在生成提示词..."
+  },
+  "internal/ui/dialog/inline_editor.go": {
+    "review plan": "审阅计划",
+    "answer questions": "回答问题"
+  },
+  "internal/ui/dialog/list_row.go": {
+    "1 minute ago": "1 分钟前"
+  },
+  "internal/ui/model/keys.go": {
+    "change focus": "切换焦点",
+    "toggle yolo": "切换 YOLO",
+    "open editor": "打开编辑器",
+    "add image": "添加图片",
+    "paste image from clipboard": "从剪贴板粘贴图片",
+    "paste text": "粘贴文本",
+    "mention file": "引用文件",
+    "delete attachment at index i": "删除第 i 个附件",
+    "cancel delete mode": "取消删除模式",
+    "delete all attachments": "删除全部附件",
+    "select attachments": "选择附件",
+    "copy selection": "复制选中内容",
+    "cut selection": "剪切选中内容",
+    "select all": "全选",
+    "new session": "新建会话",
+    "add attachment": "添加附件",
+    "toggle details": "切换详情",
+    "toggle tasks": "切换任务列表",
+    "toggle sidebar": "切换侧边栏",
+    "switch section": "切换区域",
+    "scroll one item": "滚动一项",
+    "half page down": "向下半页",
+    "page down": "向下翻页",
+    "page up": "向上翻页",
+    "half page up": "向上半页",
+    "clear selection": "取消选择",
+    "scroll left": "向左滚动",
+    "scroll right": "向右滚动",
+    "focus sidebar": "聚焦侧边栏",
+    "focus chat": "聚焦聊天区"
+  },
+  "internal/ui/completions/keys.go": {
+    "move down": "向下移动",
+    "move up": "向上移动",
+    "insert next": "插入下一项",
+    "insert previous": "插入上一项"
+  },
+  "internal/ui/model/onboarding.go": {
+    "Failed to mark project as initialized: %v": "标记项目已初始化失败：%v",
+    "Failed to initialize project: %v": "初始化项目失败：%v",
+    "Would you like to initialize this project?": "要初始化这个项目吗？",
+    "You can also initialize anytime via ": "之后也可以随时通过 ",
+    "Would you like to initialize now?": "现在要初始化吗？",
+    "Yep!": "好的！"
+  },
+  "internal/ui/model/sidebar.go": {
+    "Thinking On": "思考：开",
+    "Thinking Off": "思考：关",
+    "Reasoning %s": "推理强度 %s",
+    " running in background": " 正在后台运行"
+  },
+  "internal/ui/model/pills.go": {
+    "%d Queued": "%d 个排队中",
+    "To-Do": "待办"
+  },
+  "internal/ui/model/session.go": {
+    "Failed to load read files for session": "加载会话已读文件失败",
+    "Failed to load nested agent messages": "加载嵌套智能体消息失败",
+    "Modified Files": "已修改文件"
+  },
+  "internal/ui/model/bang.go": {
+    "Not run, its session was closed: !": "未执行，对应会话已关闭：!"
+  },
+  "internal/ui/model/header.go": {
+    "1 job": "1 个任务",
+    "3 jobs": "3 个任务",
+    "%d jobs": "%d 个任务"
+  },
+  "internal/ui/model/pinentry.go": {
+    "GPG is waiting: touch your security key to continue": "GPG 正在等待：请触碰安全密钥以继续",
+    "Crush is waiting...": "Crush 正在等待...",
+    "GPG is asking for your passphrase (pinentry)": "GPG 正在请求你的口令（pinentry）",
+    "security key PIN": "安全密钥 PIN",
+    "GPG needs your ": "GPG 需要你的 ",
+    " to continue": " 才能继续"
+  },
+  "internal/ui/model/program_status.go": {
+    "Permission required": "需要授权",
+    "Questions need your input": "有问题需要你回答",
+    "AWS sign-in required": "需要登录 AWS"
+  },
+  "internal/ui/model/ssh.go": {
+    "SSH is waiting for you to confirm the security key or host": "SSH 正在等待你确认安全密钥或主机",
+    "SSH needs your password to continue": "SSH 需要你的密码才能继续",
+    "Crush is waiting...": "Crush 正在等待..."
+  },
+  "internal/ui/model/mcp.go": {
+    "Docker MCP": "Docker MCP",
+    "%d tools": "%d 个工具",
+    "%d prompts": "%d 条提示词",
+    "%d resources": "%d 个资源"
+  },
+  "internal/ui/model/skills.go": {
+    "Failed to list disabled skills; keeping current overrides": "列出已禁用技能失败，保留当前设置",
+    "Failed to list enabled skills; keeping current overrides": "列出已启用技能失败，保留当前设置"
+  },
+  "internal/ui/model/mode_menu.go": {
+    "Switching input mode, one moment...": "正在切换输入模式，请稍候...",
+    "Agent is busy, please wait before switching input mode...": "智能体正忙，请稍候再切换输入模式..."
+  },
+  "internal/ui/model/ui.go": {
+    "an interactive terminal is already running; switch to it or close it from /terminals": "已有交互式终端在运行，请切换过去或从 /terminals 中关闭",
+    "Selected text copied to clipboard": "选中文本已复制到剪贴板",
+    "Selection copied to clipboard": "选中内容已复制到剪贴板",
+    "Selection cut to clipboard": "选中内容已剪切到剪贴板",
+    "Failed to load custom commands": "加载自定义命令失败",
+    "Failed to load skill commands": "加载技能命令失败",
+    "Failed to load MCP prompts": "加载 MCP 提示词失败",
+    "Crush is waiting...": "Crush 正在等待...",
+    "The agent opened a terminal for you to act in": "智能体为你打开了终端，请在其中操作",
+    "The agent is working in a terminal you can watch": "智能体正在一个你可以观看的终端中工作",
+    "Interactive terminal": "交互式终端",
+    "Error reported": "已报告错误",
+    "Failed to show the refreshed models": "显示刷新后的模型失败",
+    "Run in a private terminal the agent can't see": "在智能体看不到的独立终端中运行",
+    "Run a shell command": "运行 shell 命令",
+    "Hang on...": "稍等...",
+    "Let's plan": "先规划一下",
+    "Go crazy": "放开手脚",
+    "Sysadmin mode!": "管理员模式！",
+    "Lost connection to the Crush server — reconnecting…": "与 Crush 服务端的连接已断开——正在重连…",
+    "Server connection degraded": "服务端连接不稳定",
+    "Can't restore the connection to the Crush server. Restart Crush to recover.": "无法恢复与 Crush 服务端的连接，请重启 Crush。",
+    "Reconnected to the Crush server.": "已重新连接到 Crush 服务端。",
+    "Notifications set to: ": "通知方式已设为：",
+    "Agent is busy, please wait before starting a new session...": "智能体正忙，请稍候再新建会话...",
+    "Compact Session": "压缩会话",
+    "Agent is busy, please wait before summarizing session...": "智能体正忙，请稍候再压缩会话...",
+    "Compact (Preview First)": "压缩（先预览）",
+    "Agent is busy, please wait before previewing a checkpoint...": "智能体正忙，请稍候再预览检查点...",
+    "Agent is busy, please wait before restoring the checkpoint...": "智能体正忙，请稍候再恢复检查点...",
+    "Agent is working, please wait...": "智能体正在处理中，请稍候...",
+    "Thinking mode enabled": "已开启思考模式",
+    "Thinking mode disabled": "已关闭思考模式",
+    "configuration not found": "未找到配置",
+    "Theme switched to ": "主题已切换为 ",
+    "Theme saved": "主题已保存",
+    "Created new theme: ": "已创建新主题：",
+    "Failed to roll back theme rename": "回滚主题重命名失败",
+    "Renamed theme ": "已重命名主题 ",
+    "Deleted theme ": "已删除主题 ",
+    "Reasoning effort set to ": "推理强度已设为 ",
+    "Custom Command Arguments": "自定义命令参数",
+    "MCP Prompt Arguments": "MCP 提示词参数",
+    "Hyper OAuth refresh failed, requesting re-auth": "Hyper OAuth 刷新失败，请重新认证",
+    "Failed to fetch Hyper credits": "获取 Hyper 额度失败",
+    "Failed to read the git branch": "读取 git 分支失败",
+    "agent configuration not found": "未找到智能体配置",
+    "Agent is busy, please wait...": "智能体正忙，请稍候...",
+    "Yolo mode disabled": "已关闭 YOLO 模式",
+    "Switching input mode, one moment...": "正在切换输入模式，请稍候...",
+    "back to typing": "返回输入",
+    "press again to cancel": "再按一次取消",
+    "clear queue": "清空队列",
+    "focus terminal": "聚焦终端",
+    "focus chat": "聚焦聊天区",
+    "focus editor": "聚焦输入框",
+    "Permission mode: ": "权限模式：",
+    "Agent is busy, please wait before switching input mode...": "智能体正忙，请稍候再切换输入模式...",
+    "Plan with Crush before generating any code.": "先与 Crush 制定计划，再生成代码。",
+    "System level commands stay blocked. The rest run unprompted.": "系统级命令仍会被拦截，其余命令无需确认直接执行。",
+    "All commands are unblocked. Use wisely.": "所有命令都不再拦截，请谨慎使用。",
+    "Back to coding. Tools that need permission ask first.": "回到编码模式，需要权限的工具仍会先询问。",
+    "Implement the plan.": "执行这个计划。",
+    "The current model does not support image attachments": "当前模型不支持图片附件",
+    "The current model does not support audio attachments": "当前模型不支持音频附件",
+    "Failed to read MCP resource": "读取 MCP 资源失败",
+    " (applies to your next message)": "（对下一条消息生效）",
+    "Ready!": "准备好了！",
+    "Ready?": "可以开始了吗？",
+    "Ready for instructions": "等待指令",
+    "Working!": "工作中！",
+    "New Session": "新建会话",
+    "Failed to create session for channel message": "为渠道路消息创建会话失败",
+    "The terminal has already exited": "终端已退出",
+    "The agent handed you the terminal": "智能体已把终端交给你",
+    "Terminal bell": "终端响铃",
+    "Paste is too big (>5mb)": "粘贴内容过大（>5MB）",
+    "Cannot attach a directory": "不能附加目录",
+    "File is too big (>5mb)": "文件过大（>5MB）",
+    "Clipboard is empty or does not contain text": "剪贴板为空或不包含文本",
+    "File too large, max 5MB": "文件过大，最大 5MB",
+    "File type is not a supported image format": "该文件类型不是受支持的图片格式",
+    "Failed to refresh MCP ": "刷新 MCP 失败 ",
+    "Docker MCP enabled and started successfully": "Docker MCP 已启用并启动",
+    "Docker MCP disabled successfully": "Docker MCP 已禁用"
+  },
+  "internal/ui/exitbanner/exitbanner.go": {
+    "Thanks for using Crush! ": "感谢使用 Crush！ ",
+    "See ya later.": "回头见。",
+    "You look great.": "你看起来棒极了。",
+    "Have a gorgeous time.": "祝你度过美好时光。",
+    "Get some rest.": "好好休息一下。",
+    "Come back soon.": "早点回来。",
+    "You worked handsomely.": "你干得很漂亮。",
+    "Time for a snack.": "该吃点小零食了。",
+    "Who’s hungry?": "谁饿了？",
+    "That was fun.": "刚才很愉快。",
+    "See you at breakfast?": "早餐时见？",
+    "Time for a nap.": "该小睡一会儿了。",
+    "Who wants some spaghetti?": "谁想来点意面？",
+    "Take care of yourself.": "照顾好自己。",
+    "Remember to hydrate.": "记得多喝水。",
+    "Time for a swim?": "去游个泳？",
+    "You’re quite glamorous, you know.": "你知道吗，你很有魅力。",
+    "Nice work.": "干得不错。",
+    "You’re a sensation.": "你太出色了。",
+    "Where’s my eyeliner?": "我的眼线笔呢？",
+    "It’s tea time.": "喝茶时间到了。"
+  }
+}
