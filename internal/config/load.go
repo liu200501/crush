@@ -918,13 +918,19 @@ func (c *Config) setDefaults(workingDir, dataDir string) {
 	if dataDir != "" {
 		c.Options.DataDirectory = dataDir
 	} else if c.Options.DataDirectory == "" {
-		if path, ok := fsext.LookupClosestBounded(workingDir, ProjectBoundary(workingDir), defaultDataDirectory); ok {
+		if root := portableDataRoot(); root != "" {
+			c.Options.DataDirectory = filepath.Join(root, "workspace")
+		} else if path, ok := fsext.LookupClosestBounded(workingDir, ProjectBoundary(workingDir), defaultDataDirectory); ok {
 			c.Options.DataDirectory = path
 		} else {
 			c.Options.DataDirectory = filepath.Join(workingDir, defaultDataDirectory)
 		}
 	}
-	c.Options.DataDirectory = filepath.Clean(filepathext.SmartJoin(workingDir, c.Options.DataDirectory))
+	if filepath.IsAbs(c.Options.DataDirectory) {
+		c.Options.DataDirectory = filepath.Clean(c.Options.DataDirectory)
+	} else {
+		c.Options.DataDirectory = filepath.Clean(filepathext.SmartJoin(workingDir, c.Options.DataDirectory))
+	}
 	if c.Providers == nil {
 		c.Providers = csync.NewMap[string, ProviderConfig]()
 	}
@@ -1610,10 +1616,28 @@ func IsClean() bool {
 	return clean
 }
 
+// portableDataRoot returns the portable data directory next to the running
+// executable (exe_dir/data). The portable build keeps its configuration,
+// global data, cache and workspace database there so the whole setup can be
+// moved by copying the program directory.
+func portableDataRoot() string {
+	exe, err := os.Executable()
+	if err != nil || exe == "" {
+		return ""
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil && resolved != "" {
+		exe = resolved
+	}
+	return filepath.Join(filepath.Dir(exe), "data")
+}
+
 // GlobalConfig returns the global configuration file path for the application.
 func GlobalConfig() string {
 	if crushGlobal := os.Getenv("CRUSH_GLOBAL_CONFIG"); crushGlobal != "" {
 		return filepath.Join(crushGlobal, fmt.Sprintf("%s.json", appName))
+	}
+	if root := portableDataRoot(); root != "" {
+		return filepath.Join(root, "config", fmt.Sprintf("%s.json", appName))
 	}
 	return filepath.Join(home.Config(), appName, fmt.Sprintf("%s.json", appName))
 }
@@ -1630,6 +1654,9 @@ func shellConfigSibling(jsonPath string) string {
 func GlobalCacheDir() string {
 	if crushCache := os.Getenv("CRUSH_CACHE_DIR"); crushCache != "" {
 		return crushCache
+	}
+	if root := portableDataRoot(); root != "" {
+		return filepath.Join(root, "cache")
 	}
 	if xdgCacheHome := os.Getenv("XDG_CACHE_HOME"); xdgCacheHome != "" {
 		return filepath.Join(xdgCacheHome, appName)
@@ -1654,6 +1681,9 @@ func ProjectConfigs(cwd string) []string {
 func GlobalConfigData() string {
 	if crushData := os.Getenv("CRUSH_GLOBAL_DATA"); crushData != "" {
 		return filepath.Join(crushData, fmt.Sprintf("%s.json", appName))
+	}
+	if root := portableDataRoot(); root != "" {
+		return filepath.Join(root, "global", fmt.Sprintf("%s.json", appName))
 	}
 	if xdgDataHome := os.Getenv("XDG_DATA_HOME"); xdgDataHome != "" {
 		return filepath.Join(xdgDataHome, appName, fmt.Sprintf("%s.json", appName))

@@ -214,6 +214,11 @@ type (
 		sessions []session.Session
 		err      error
 	}
+	// providersSavedMsg is sent after saving a provider from the provider editor.
+	providersSavedMsg struct {
+		providerID string
+		err        error
+	}
 	// mcpStateChangedMsg is sent when there is a change in MCP client states.
 	mcpStateChangedMsg struct {
 		states map[string]mcp.ClientInfo
@@ -1320,6 +1325,17 @@ func (m *UI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case sendMessageMsg:
 		cmds = append(cmds, m.sendMessage(msg.Content, msg.Attachments...))
+
+	case providersSavedMsg:
+		if msg.err != nil {
+			cmds = append(cmds, util.ReportError(msg.err))
+			break
+		}
+		m.dialog.CloseDialog(dialog.ProviderEditorID)
+		m.dialog.CloseDialog(dialog.ProvidersID)
+		m.dialog.CloseDialog(dialog.ModelsID)
+		m.dialog.OpenDialog(dialog.NewProviders(m.com))
+		cmds = append(cmds, util.ReportInfo("提供商 "+msg.providerID+" 已保存"))
 
 	case userCommandsLoadedMsg:
 		m.customCommands = msg.Commands
@@ -3244,6 +3260,12 @@ func (m *UI) handleDialogAction(action dialog.Action) tea.Cmd {
 		if cmd := m.openModelsDialogForProvider(msg.ProviderID); cmd != nil {
 			cmds = append(cmds, cmd)
 		}
+	case dialog.ActionOpenProviderEditor:
+		m.dialog.CloseDialog(dialog.ProvidersID)
+		m.dialog.CloseDialog(dialog.ProviderEditorID)
+		m.dialog.OpenDialog(dialog.NewProviderEditor(m.com, msg.ProviderID))
+	case dialog.ActionSaveProvider:
+		cmds = append(cmds, m.saveProvider(msg))
 	case dialog.ActionSelectModel:
 		if cmd := m.handleSelectModel(msg); cmd != nil {
 			cmds = append(cmds, cmd)
@@ -6784,6 +6806,35 @@ func (m *UI) openProvidersDialog() tea.Cmd {
 	m.dialog.OpenDialog(providersDialog)
 
 	return nil
+}
+
+// saveProvider persists the provider form to the global configuration file.
+func (m *UI) saveProvider(msg dialog.ActionSaveProvider) tea.Cmd {
+	return func() tea.Msg {
+		prefix := "providers." + msg.ProviderID
+		fields := map[string]any{
+			prefix + ".id":       msg.ProviderID,
+			prefix + ".name":     msg.Name,
+			prefix + ".type":     msg.Type,
+			prefix + ".base_url": msg.BaseURL,
+			prefix + ".api_key":  msg.APIKey,
+		}
+		var remove []string
+		if len(msg.ModelIDs) > 0 {
+			models := make([]map[string]any, 0, len(msg.ModelIDs))
+			for _, id := range msg.ModelIDs {
+				models = append(models, map[string]any{"id": id, "name": id})
+			}
+			fields[prefix+".models"] = models
+		} else {
+			remove = append(remove, prefix+".models")
+			fields[prefix+".discover_models"] = true
+		}
+		if err := m.com.Workspace.SetConfigFields(config.ScopeGlobal, fields, remove...); err != nil {
+			return providersSavedMsg{providerID: msg.ProviderID, err: err}
+		}
+		return providersSavedMsg{providerID: msg.ProviderID}
+	}
 }
 
 // openCommandsDialog opens the commands dialog.

@@ -35,6 +35,8 @@ type Providers struct {
 		Next     key.Binding
 		Previous key.Binding
 		UpDown   key.Binding
+		Edit     key.Binding
+		Add      key.Binding
 		Close    key.Binding
 	}
 }
@@ -86,6 +88,14 @@ func NewProviders(com *common.Common) *Providers {
 		key.WithHelp("↑", "上一项"),
 	)
 	p.keyMap.UpDown = upDownKey("choose")
+	p.keyMap.Edit = key.NewBinding(
+		key.WithKeys("ctrl+e"),
+		key.WithHelp("ctrl+e", "编辑"),
+	)
+	p.keyMap.Add = key.NewBinding(
+		key.WithKeys("ctrl+a"),
+		key.WithHelp("ctrl+a", "添加"),
+	)
 	p.keyMap.Close = CloseKey
 
 	p.setItems()
@@ -122,6 +132,18 @@ func (p *Providers) HandleMsg(msg tea.Msg) Action {
 			}
 			p.list.SelectNext()
 			p.list.ScrollToSelected()
+		case key.Matches(msg, p.keyMap.Add):
+			return ActionOpenProviderEditor{}
+		case key.Matches(msg, p.keyMap.Edit):
+			selectedItem := p.list.SelectedItem()
+			if selectedItem == nil {
+				break
+			}
+			providerItem, ok := selectedItem.(*ProviderItem)
+			if !ok {
+				break
+			}
+			return ActionOpenProviderEditor{ProviderID: providerItem.id}
 		case key.Matches(msg, p.keyMap.Select):
 			selectedItem := p.list.SelectedItem()
 			if selectedItem == nil {
@@ -181,13 +203,15 @@ func (p *Providers) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 
 // ShortHelp implements [help.KeyMap].
 func (p *Providers) ShortHelp() []key.Binding {
-	return dialogHelp(p.keyMap.Select, p.keyMap.Close, p.keyMap.UpDown)
+	return dialogHelp(p.keyMap.Select, p.keyMap.Close, p.keyMap.Edit, p.keyMap.Add, p.keyMap.UpDown)
 }
 
 // FullHelp implements [help.KeyMap].
 func (p *Providers) FullHelp() [][]key.Binding {
 	return [][]key.Binding{{
 		p.keyMap.Select,
+		p.keyMap.Edit,
+		p.keyMap.Add,
 		p.keyMap.Next,
 		p.keyMap.Previous,
 		p.keyMap.Close,

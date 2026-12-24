@@ -11,6 +11,10 @@ on:
         description: "Release 标题（留空则默认使用 tag）"
         required: false
         type: string
+      notes:
+        description: "更新报告（大白话简要说明，会写入 Release 描述）"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -87,6 +91,7 @@ jobs:
           tag_name: ${{ inputs.tag }}
           name: ${{ inputs.title || inputs.tag }}
           generate_release_notes: false
+          body: ${{ inputs.notes }}
           files: |
             dist/crush.exe
             dist/crush-windows-amd64-${{ inputs.tag }}.zip

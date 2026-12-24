@@ -54,6 +54,22 @@ type ActionSelectProvider struct {
 	ProviderID string
 }
 
+// ActionOpenProviderEditor opens the provider edit form. An empty ProviderID
+// means a new provider should be created.
+type ActionOpenProviderEditor struct {
+	ProviderID string
+}
+
+// ActionSaveProvider asks the UI to persist the edited provider configuration.
+type ActionSaveProvider struct {
+	ProviderID string
+	Name       string
+	Type       string
+	BaseURL    string
+	APIKey     string
+	ModelIDs   []string
+}
+
 // Messages for commands
 type (
 	ActionNewSession              struct{}
