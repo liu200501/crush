@@ -6819,19 +6819,25 @@ func (m *UI) saveProvider(msg dialog.ActionSaveProvider) tea.Cmd {
 			prefix + ".base_url": msg.BaseURL,
 			prefix + ".api_key":  msg.APIKey,
 		}
-		var remove []string
+		var removeModels bool
 		if len(msg.ModelIDs) > 0 {
 			models := make([]map[string]any, 0, len(msg.ModelIDs))
 			for _, id := range msg.ModelIDs {
 				models = append(models, map[string]any{"id": id, "name": id})
 			}
 			fields[prefix+".models"] = models
+			fields[prefix+".discover_models"] = false
 		} else {
-			remove = append(remove, prefix+".models")
+			removeModels = true
 			fields[prefix+".discover_models"] = true
 		}
-		if err := m.com.Workspace.SetConfigFields(config.ScopeGlobal, fields, remove...); err != nil {
+		if err := m.com.Workspace.SetConfigFields(config.ScopeGlobal, fields); err != nil {
 			return providersSavedMsg{providerID: msg.ProviderID, err: err}
+		}
+		if removeModels {
+			if err := m.com.Workspace.RemoveConfigField(config.ScopeGlobal, prefix+".models"); err != nil {
+				return providersSavedMsg{providerID: msg.ProviderID, err: err}
+			}
 		}
 		return providersSavedMsg{providerID: msg.ProviderID}
 	}
