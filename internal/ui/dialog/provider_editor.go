@@ -70,7 +70,7 @@ func NewProviderEditor(com *common.Common, providerID string) *ProviderEditor {
 		values = []string{providerID, name, baseURL, typ, apiKey, strings.Join(models, ", ")}
 	}
 
-	for i, val := range values {
+	for _, val := range values {
 		in := textinput.New()
 		in.SetVirtualCursor(false)
 		in.Prompt = ""
