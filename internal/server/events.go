@@ -430,6 +430,8 @@ func sessionToProto(s session.Session) proto.Session {
 		CompletionTokens:    s.CompletionTokens,
 		CacheReadTokens:     s.CacheReadTokens,
 		CacheCreationTokens: s.CacheCreationTokens,
+		CacheInputTokens:    s.CacheInputTokens,
+		LastCacheHitRate:    s.LastCacheHitRate,
 		EstimatedUsage:      s.EstimatedUsage,
 		Cost:                s.Cost,
 		Todos:               todosToProto(s.Todos),

@@ -3922,6 +3922,10 @@ func (m *UI) handleKeyPressMsg(msg tea.KeyPressMsg) tea.Cmd {
 		return m.handleDialogMsg(msg)
 	}
 
+	if m.activeInline == nil && key.Matches(msg, m.keyMap.Editor.ExpandDraft) {
+		return m.openDraftEditor()
+	}
+
 	// Tab always toggles focus between editor and chat, even when
 	// an inline editor is active. This lets users collapse the
 	// question form to view chat.
@@ -4804,6 +4808,7 @@ func (m *UI) ShortHelp() []key.Binding {
 			binds = append(
 				binds,
 				k.Editor.Newline,
+				k.Editor.ExpandDraft,
 			)
 		case uiFocusSidebar:
 			binds = append(
@@ -6316,7 +6321,7 @@ func (m *UI) renderEditorView(width int) string {
 			line = taLines[i]
 		}
 		if i == 0 && inner > 0 {
-			line = padComposerLine(line, inner-1) + t.StatusDim.Render("⛶")
+			line = padComposerLine(line, inner-1) + t.StatusAccent.Render("⛶")
 		}
 		if pad > 0 {
 			lines = append(lines, border.Render("│")+padComposerLine(line, inner)+border.Render("│"))

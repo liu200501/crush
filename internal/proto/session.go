@@ -22,6 +22,8 @@ type Session struct {
 	CompletionTokens    int64   `json:"completion_tokens"`
 	CacheReadTokens     int64   `json:"cache_read_tokens,omitempty"`
 	CacheCreationTokens int64   `json:"cache_creation_tokens,omitempty"`
+	CacheInputTokens    int64   `json:"cache_input_tokens,omitempty"`
+	LastCacheHitRate    float64 `json:"last_cache_hit_rate,omitempty"`
 	EstimatedUsage      bool    `json:"estimated_usage,omitempty"`
 	SummaryMessageID    string  `json:"summary_message_id"`
 	Cost                float64 `json:"cost"`

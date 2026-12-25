@@ -1,0 +1,2 @@
+ALTER TABLE sessions ADD COLUMN cache_input_tokens INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sessions ADD COLUMN last_cache_hit_rate REAL NOT NULL DEFAULT 0;

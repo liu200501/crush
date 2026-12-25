@@ -1,22 +1,26 @@
 package model
 
 import (
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/crush/internal/ui/dialog"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/ultraviolet/screen"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const draftEditorID = "draft-editor"
 
 // draftSubmitAction asks the UI to close the fullscreen draft editor and
-// send the draft as a normal prompt.
+// send the draft, mirroring dsh-TUI's submitFromEditor.
 type draftSubmitAction struct{}
 
-// draftEditor is a fullscreen, crush-styled editor for long drafts. It shares
-// the UI's textarea and attachments so toggling in and out never loses input.
+// draftEditor is dsh-TUI's fullscreen draft editor (PromptEditor), styled with
+// crush's theme tokens. It shares the UI's textarea so collapsing keeps the
+// draft, caret, and selection intact.
 type draftEditor struct {
 	ui *UI
 }
@@ -33,7 +37,7 @@ func (d *draftEditor) HandleMsg(msg tea.Msg) dialog.Action {
 		switch m.String() {
 		case "esc", "alt+esc":
 			return dialog.ActionClose{}
-		case "enter", "ctrl+enter":
+		case "ctrl+enter":
 			return draftSubmitAction{}
 		}
 		_, cmd := d.ui.textarea.Update(m)
@@ -81,9 +85,11 @@ func (d *draftEditor) HandleMsg(msg tea.Msg) dialog.Action {
 	return nil
 }
 
+// Draw mirrors dsh-TUI's expanded editor chrome: title + live stats, editing
+// area, cursor position + key hints, and the send/collapse button row.
 func (d *draftEditor) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	w, h := area.Dx(), area.Dy()
-	if w < 4 || h < 6 {
+	if w < 6 || h < 7 {
 		return nil
 	}
 	screen.ClearArea(scr, area)
@@ -91,16 +97,25 @@ func (d *draftEditor) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	t := d.ui.com.Styles.Editor.Composer
 	border := t.BorderFocused
 	inner := w - 2
-	lines := []string{renderComposerBorder(w, "╭", "╮", border)}
-	lines = append(lines,
-		border.Render("│")+padComposerLine(" "+t.StatusAccent.Render("草稿编辑器")+" ", inner)+border.Render("│"),
-	)
-	if len(d.ui.attachments.List()) > 0 {
-		lines = append(lines,
-			border.Render("│")+padComposerLine(d.ui.attachments.Render(inner), inner)+border.Render("│"),
-		)
-	} else {
-		lines = append(lines, border.Render("│")+strings.Repeat(" ", inner)+border.Render("│"))
+	bg := lipgloss.NewStyle().Background(d.ui.com.Styles.Background)
+
+	row := func(content string) string {
+		return border.Render("│") + bg.Render(padComposerLine(content, inner)) + border.Render("│")
+	}
+	rightAligned := func(left, right string) string {
+		rw := ansi.StringWidth(right)
+		avail := max(0, inner-rw)
+		return padComposerLine(ansi.Truncate(left, avail, "…"), avail) + right
+	}
+
+	value := d.ui.textarea.Value()
+	stats := fmt.Sprintf("%d 行・%d 字", strings.Count(value, "\n")+1, len([]rune(value)))
+	lines := []string{
+		border.Render("╭" + strings.Repeat("─", inner) + "╮"),
+		row(rightAligned(
+			t.StatusAccent.Bold(true).Render("✎ 草稿编辑"),
+			t.StatusDim.Render(stats),
+		)),
 	}
 
 	taLines := strings.Split(d.ui.textarea.View(), "\n")
@@ -109,18 +124,33 @@ func (d *draftEditor) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 		if i < len(taLines) {
 			line = taLines[i]
 		}
-		lines = append(lines, border.Render("│")+padComposerLine(line, inner)+border.Render("│"))
+		lines = append(lines, row(line))
 	}
-	lines = append(lines, renderComposerBorder(w, "╰", "╯", border))
-	lines = append(lines, padComposerLine(" "+t.StatusDim.Render("ctrl+j 换行 · esc 收起 · enter 发送 ")+" ", w))
-	uv.NewStyledString(strings.Join(lines, "\n")).Draw(scr, area)
 
 	cur := d.ui.textarea.Cursor()
+	lineNo, colNo := 1, 1
+	if cur != nil {
+		lineNo, colNo = cur.Y+1, cur.X+1
+	}
+	lines = append(lines,
+		row(rightAligned(
+			t.StatusDim.Render(fmt.Sprintf("行 %d · 列 %d", lineNo, colNo)),
+			t.StatusDim.Render("Ctrl+Enter 发送 · Esc 收起"),
+		)),
+		row(rightAligned(
+			t.BarTrack.Foreground(t.BarTrackText.GetForeground()).Render(" ⏎ 发送 (Ctrl+Enter) ")+
+				" "+t.StatusText.Render("收起 (Esc)"),
+			t.StatusDim.Render("滚轮翻动 · 光标行自动跟随"),
+		)),
+		border.Render("╰"+strings.Repeat("─", inner)+"╯"),
+	)
+
+	uv.NewStyledString(strings.Join(lines, "\n")).Draw(scr, area)
 	if cur == nil {
 		return nil
 	}
 	cur.X += area.Min.X + 1
-	cur.Y += area.Min.Y + 3 // top border, title, attachments row
+	cur.Y += area.Min.Y + 2 // top border + title row
 	return cur
 }
 

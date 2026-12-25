@@ -56,7 +56,9 @@ SET
     cost = ?,
     todos = ?,
     cache_read_tokens = ?,
-    cache_creation_tokens = ?
+    cache_creation_tokens = ?,
+    cache_input_tokens = ?,
+    last_cache_hit_rate = ?
 WHERE id = ?
 RETURNING *;
 
@@ -89,16 +91,11 @@ SET
     prompt_tokens = ?,
     completion_tokens = ?,
     cache_read_tokens = ?,
-    cache_creation_tokens = ?
+    cache_creation_tokens = ?,
+    cache_input_tokens = ?,
+    last_cache_hit_rate = ?
 WHERE id = ?
 RETURNING *;
-
--- name: AddSessionCacheUsage :exec
-UPDATE sessions
-SET
-    cache_read_tokens = cache_read_tokens + ?,
-    cache_creation_tokens = cache_creation_tokens + ?
-WHERE id = ?;
 
 -- name: AddSessionCost :one
 UPDATE sessions

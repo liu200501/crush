@@ -47,27 +47,80 @@ func (m *UI) composerContextUsage() (int64, int64) {
 	return max(0, m.session.PromptTokens+m.session.CompletionTokens), window
 }
 
-// formatComposerTokens renders token counts in the compact k/M notation used
-// by the context readout.
+// formatComposerTokens mirrors dsh-TUI's formatTokenCount.
 func formatComposerTokens(n int64) string {
+	value := max(0, int(math.Round(float64(n))))
 	switch {
-	case n >= 1_000_000:
-		v := float64(n) / 1_000_000
-		if v < 10 {
-			return fmt.Sprintf("%.1fM", v)
+	case value < 1_000:
+		return strconv.Itoa(value)
+	case value < 1_000_000:
+		decimals := 0
+		if value < 10_000 {
+			decimals = 1
 		}
-		return fmt.Sprintf("%.0fM", v)
-	case n >= 10_000:
-		return fmt.Sprintf("%.0fk", float64(n)/1_000)
-	case n >= 1_000:
-		return fmt.Sprintf("%.1fk", float64(n)/1_000)
+		return fmt.Sprintf("%.*fk", decimals, float64(value)/1_000)
 	default:
-		return strconv.FormatInt(n, 10)
+		decimals := 0
+		if value < 10_000_000 {
+			decimals = 1
+		}
+		return fmt.Sprintf("%.*fm", decimals, float64(value)/1_000_000)
 	}
 }
 
-// renderComposerContextBar renders the context occupancy bar with a gradient
-// used segment and a right-aligned readout in the free segment.
+// formatComposerContextUsage mirrors dsh-TUI's formatContextUsage (compact).
+func formatComposerContextUsage(used, window int64) string {
+	if window <= 0 {
+		return ""
+	}
+	safeUsed := max(0, used)
+	pct := math.Min(999, float64(safeUsed)/float64(window)*100)
+	percentText := fmt.Sprintf("%.0f%%", pct)
+	if pct < 10 {
+		percentText = fmt.Sprintf("%.1f%%", pct)
+	}
+	return fmt.Sprintf("%s (%s/%s)", percentText,
+		formatComposerTokens(safeUsed), formatComposerTokens(window))
+}
+
+// formatComposerCacheRate mirrors dsh-TUI's formatCacheHitRate:
+// cacheRead / (input + cacheRead + cacheWrite) * 100, one decimal.
+func formatComposerCacheRate(input, cacheRead, cacheWrite int64) (string, bool) {
+	total := input + cacheRead + cacheWrite
+	if total <= 0 {
+		return "", false
+	}
+	return fmt.Sprintf("%.1f%%", float64(cacheRead)/float64(total)*100), true
+}
+
+// composerCacheRate mirrors dsh-TUI's formatCacheHitRateFor with scope
+// 'both' degrading to 'session' below CACHE_SCOPE_NARROW_COLUMNS (80).
+func (m *UI) composerCacheRate(width int) string {
+	if m.session == nil {
+		return ""
+	}
+	request := ""
+	if m.session.LastCacheHitRate > 0 {
+		request = fmt.Sprintf("%.1f%%", m.session.LastCacheHitRate*100)
+	}
+	session, ok := formatComposerCacheRate(
+		m.session.CacheInputTokens, m.session.CacheReadTokens, m.session.CacheCreationTokens,
+	)
+	if !ok {
+		return ""
+	}
+	if width < 80 {
+		return session
+	}
+	if request == "" {
+		return ""
+	}
+	return request + "/" + session
+}
+
+// renderComposerContextBar renders dsh-TUI's segmented context bar: a blue
+// ramp over the occupied columns, and the right-aligned readout ladder inside
+// the free segment. An unknown window leaves a plain track with no readout.
 func (m *UI) renderComposerContextBar(width int) string {
 	t := m.com.Styles.Editor.Composer
 	if width <= 0 {
@@ -92,8 +145,7 @@ func (m *UI) renderComposerContextBar(width int) string {
 			case ratio >= 0.80 && t.BarWarning != nil:
 				to = t.BarWarning
 			}
-			ramp := lipgloss.Blend1D(usedWidth, t.BarFrom, to)
-			for _, c := range ramp {
+			for _, c := range lipgloss.Blend1D(usedWidth, t.BarFrom, to) {
 				out.WriteString(fill.Background(c).Render(" "))
 			}
 		} else {
@@ -103,12 +155,12 @@ func (m *UI) renderComposerContextBar(width int) string {
 	if freeWidth > 0 {
 		readout := ""
 		if window > 0 {
-			readout = fmt.Sprintf("%s/%s %.1f%%", formatComposerTokens(used), formatComposerTokens(window), ratio*100)
+			// dsh-TUI contextBarReadout: widest option first.
+			readout = fmt.Sprintf("%s/%s %.1f%%",
+				formatComposerTokens(used), formatComposerTokens(window), ratio*100)
 			if ansi.StringWidth(readout) > freeWidth {
 				readout = fmt.Sprintf("%.1f%%", ratio*100)
 			}
-		} else if ansi.StringWidth("窗口未知") <= freeWidth {
-			readout = "窗口未知"
 		}
 		if w := ansi.StringWidth(readout); w <= freeWidth {
 			out.WriteString(t.BarTrack.Render(strings.Repeat(" ", freeWidth-w)))
@@ -128,8 +180,7 @@ func (m *UI) renderComposerContextBar(width int) string {
 }
 
 // renderComposerStatus renders the compact status strip: model, active jobs,
-// reasoning effort, mode, and working directory on the left, with the context
-// summary right-aligned.
+// reasoning effort, cache hit rate, cwd on the left, ctx on the right.
 func (m *UI) renderComposerStatus(width int) string {
 	if width <= 0 {
 		return ""
@@ -159,31 +210,21 @@ func (m *UI) renderComposerStatus(width int) string {
 			parts = append(parts, t.StatusText.Render(strings.ToLower(common.FormatReasoningEffort(effort))))
 		}
 	}
-	if mode := m.composerModeLabel(); mode != "" {
-		parts = append(parts, t.StatusAccent.Render(mode))
-	}
-	if m.session != nil && m.session.PromptTokens > 0 {
-		hit := float64(m.session.CacheReadTokens) / float64(m.session.PromptTokens) * 100
-		parts = append(parts, t.StatusDim.Render("缓存 ")+t.StatusText.Render(fmt.Sprintf("%.1f%%", hit)))
+	if cacheRate := m.composerCacheRate(width); cacheRate != "" {
+		parts = append(parts, t.StatusDim.Render("缓存 ")+t.StatusText.Render(cacheRate))
 	}
 	if m.com.Workspace != nil {
 		if cwd := filepath.Base(m.com.Workspace.WorkingDir()); cwd != "" && cwd != "." && cwd != "/" {
 			parts = append(parts, t.StatusText.Render(cwd))
 		}
 	}
+	if mode := m.composerModeLabel(); mode != "" {
+		parts = append(parts, t.StatusAccent.Render(mode))
+	}
 
 	right := ""
 	if used, window := m.composerContextUsage(); window > 0 {
-		pct := int(math.Round(float64(used) / float64(window) * 100))
-		right = t.StatusDim.Render("ctx ") + t.StatusText.Render(fmt.Sprintf(
-			"%d%% (%s/%s)", pct, formatComposerTokens(used), formatComposerTokens(window),
-		))
-	} else {
-		unknown := "未知"
-		if used > 0 {
-			unknown = formatComposerTokens(used) + " / 未知"
-		}
-		right = t.StatusDim.Render("ctx ") + t.StatusText.Render(unknown)
+		right = t.StatusDim.Render("ctx ") + t.StatusText.Render(formatComposerContextUsage(used, window))
 	}
 	left := strings.Join(parts, sep)
 	right = ansi.Truncate(right, width, "…")

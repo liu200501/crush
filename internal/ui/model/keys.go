@@ -6,6 +6,7 @@ type KeyMap struct {
 	Editor struct {
 		SendMessage key.Binding
 		OpenEditor  key.Binding
+		ExpandDraft key.Binding
 		Newline     key.Binding
 		AddImage    key.Binding
 		PasteImage  key.Binding
@@ -148,6 +149,10 @@ func DefaultKeyMap() KeyMap {
 	km.Editor.OpenEditor = key.NewBinding(
 		key.WithKeys("ctrl+o"),
 		key.WithHelp("ctrl+o", "open editor"),
+	)
+	km.Editor.ExpandDraft = key.NewBinding(
+		key.WithKeys("ctrl+shift+e"),
+		key.WithHelp("ctrl+shift+e", "expand"),
 	)
 	km.Editor.Newline = key.NewBinding(
 		key.WithKeys("shift+enter", "alt+enter", "ctrl+j"),

@@ -1967,13 +1967,6 @@ func (a *sessionAgent) generateTitle(ctx context.Context, sessionID string, user
 		return
 	}
 	titleSaved = true
-	if cacheWriter, ok := a.sessions.(interface {
-		AddCacheUsage(ctx context.Context, id string, cacheRead, cacheCreation int64) error
-	}); ok {
-		if err := cacheWriter.AddCacheUsage(ctx, sessionID, resp.TotalUsage.CacheReadTokens, resp.TotalUsage.CacheCreationTokens); err != nil {
-			slog.Error("Failed to save session cache usage", "error", err)
-		}
-	}
 }
 
 func (a *sessionAgent) openrouterCost(metadata fantasy.ProviderMetadata) *float64 {
@@ -2157,9 +2150,11 @@ func updateSessionTokenCounters(session *session.Session, usage fantasy.Usage) {
 	if promptTokens := contextTokens(usage); promptTokens != 0 {
 		session.PromptTokens = promptTokens
 	}
-	if usage.CacheReadTokens != 0 || usage.CacheCreationTokens != 0 {
-		session.CacheReadTokens += usage.CacheReadTokens
-		session.CacheCreationTokens += usage.CacheCreationTokens
+	session.CacheInputTokens += usage.InputTokens
+	session.CacheReadTokens += usage.CacheReadTokens
+	session.CacheCreationTokens += usage.CacheCreationTokens
+	if total := usage.InputTokens + usage.CacheReadTokens + usage.CacheCreationTokens; total > 0 {
+		session.LastCacheHitRate = float64(usage.CacheReadTokens) / float64(total)
 	}
 }
 

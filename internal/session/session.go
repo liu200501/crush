@@ -65,6 +65,8 @@ type Session struct {
 	CompletionTokens    int64
 	CacheReadTokens     int64
 	CacheCreationTokens int64
+	CacheInputTokens    int64
+	LastCacheHitRate    float64
 	EstimatedUsage      bool
 	SummaryMessageID    string
 	// SummaryCutMessageID is the first message the checkpoint left untouched.
@@ -325,6 +327,8 @@ func (s *service) Save(ctx context.Context, session Session) (Session, error) {
 		CompletionTokens:        session.CompletionTokens,
 		CacheReadTokens:         session.CacheReadTokens,
 		CacheCreationTokens:     session.CacheCreationTokens,
+		CacheInputTokens:        session.CacheInputTokens,
+		LastCacheHitRate:        session.LastCacheHitRate,
 		SummaryMessageID:        nullString(session.SummaryMessageID),
 		SummaryCutMessageID:     nullString(session.SummaryCutMessageID),
 		PrevSummaryMessageID:    nullString(session.PrevSummaryMessageID),
@@ -350,6 +354,8 @@ func (s *service) SaveCheckpoint(ctx context.Context, session Session) (Session,
 		CompletionTokens:        session.CompletionTokens,
 		CacheReadTokens:         session.CacheReadTokens,
 		CacheCreationTokens:     session.CacheCreationTokens,
+		CacheInputTokens:        session.CacheInputTokens,
+		LastCacheHitRate:        session.LastCacheHitRate,
 	})
 	if err != nil {
 		return Session{}, notFound(err)
@@ -387,15 +393,6 @@ func (s *service) SetChannel(ctx context.Context, sessionID, channel string) (Se
 		return Session{}, err
 	}
 	return s.publishUpdated(dbSession), nil
-}
-
-// AddCacheUsage atomically adds a request's cache token counters.
-func (s *service) AddCacheUsage(ctx context.Context, id string, cacheRead, cacheCreation int64) error {
-	if err := s.q.AddSessionCacheUsage(ctx, cacheRead, cacheCreation, id); err != nil {
-		return notFound(err)
-	}
-	s.publishSessionUpdate(ctx, id)
-	return nil
 }
 
 // UpdateTitleAndUsage updates only the title and usage fields atomically.
@@ -506,6 +503,8 @@ func (s *service) fromDBItem(item db.Session) Session {
 		CompletionTokens:    item.CompletionTokens,
 		CacheReadTokens:     item.CacheReadTokens,
 		CacheCreationTokens: item.CacheCreationTokens,
+		CacheInputTokens:    item.CacheInputTokens,
+		LastCacheHitRate:    item.LastCacheHitRate,
 		SummaryMessageID:    item.SummaryMessageID.String,
 		// Deliberately not the column name: keep the domain field adjacent to
 		// the checkpoint it belongs to.

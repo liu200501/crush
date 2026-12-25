@@ -10,24 +10,11 @@ import (
 	"database/sql"
 )
 
-const addSessionCacheUsage = `-- name: AddSessionCacheUsage :exec
-UPDATE sessions
-SET
-    cache_read_tokens = cache_read_tokens + ?,
-    cache_creation_tokens = cache_creation_tokens + ?
-WHERE id = ?
-`
-
-func (q *Queries) AddSessionCacheUsage(ctx context.Context, cacheReadTokens, cacheCreationTokens int64, id string) error {
-	_, err := q.exec(ctx, q.addSessionCacheUsageStmt, addSessionCacheUsage, cacheReadTokens, cacheCreationTokens, id)
-	return err
-}
-
 const addSessionCost = `-- name: AddSessionCost :one
 UPDATE sessions
 SET cost = cost + ?
 WHERE id = ?
-RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens
+RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens, cache_input_tokens, last_cache_hit_rate
 `
 
 type AddSessionCostParams struct {
@@ -56,6 +43,8 @@ func (q *Queries) AddSessionCost(ctx context.Context, arg AddSessionCostParams) 
 		&i.PrevSummaryCutMessageID,
 		&i.CacheReadTokens,
 		&i.CacheCreationTokens,
+		&i.CacheInputTokens,
+		&i.LastCacheHitRate,
 	)
 	return i, err
 }
@@ -83,7 +72,7 @@ INSERT INTO sessions (
     null,
     strftime('%s', 'now'),
     strftime('%s', 'now')
-) RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens
+) RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens, cache_input_tokens, last_cache_hit_rate
 `
 
 type CreateSessionParams struct {
@@ -125,6 +114,8 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.PrevSummaryCutMessageID,
 		&i.CacheReadTokens,
 		&i.CacheCreationTokens,
+		&i.CacheInputTokens,
+		&i.LastCacheHitRate,
 	)
 	return i, err
 }
@@ -140,7 +131,7 @@ func (q *Queries) DeleteSession(ctx context.Context, id string) error {
 }
 
 const getLastSession = `-- name: GetLastSession :one
-SELECT id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens
+SELECT id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens, cache_input_tokens, last_cache_hit_rate
 FROM sessions
 WHERE parent_session_id IS NULL
 ORDER BY updated_at DESC
@@ -168,12 +159,14 @@ func (q *Queries) GetLastSession(ctx context.Context) (Session, error) {
 		&i.PrevSummaryCutMessageID,
 		&i.CacheReadTokens,
 		&i.CacheCreationTokens,
+		&i.CacheInputTokens,
+		&i.LastCacheHitRate,
 	)
 	return i, err
 }
 
 const getSessionByID = `-- name: GetSessionByID :one
-SELECT id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens
+SELECT id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens, cache_input_tokens, last_cache_hit_rate
 FROM sessions
 WHERE id = ? LIMIT 1
 `
@@ -199,6 +192,8 @@ func (q *Queries) GetSessionByID(ctx context.Context, id string) (Session, error
 		&i.PrevSummaryCutMessageID,
 		&i.CacheReadTokens,
 		&i.CacheCreationTokens,
+		&i.CacheInputTokens,
+		&i.LastCacheHitRate,
 	)
 	return i, err
 }
@@ -242,7 +237,7 @@ func (q *Queries) ListDescendantSessionIDs(ctx context.Context, parentSessionID 
 }
 
 const listSessions = `-- name: ListSessions :many
-SELECT id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens
+SELECT id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens, cache_input_tokens, last_cache_hit_rate
 FROM sessions
 WHERE parent_session_id is NULL
 ORDER BY updated_at DESC
@@ -275,6 +270,8 @@ func (q *Queries) ListSessions(ctx context.Context) ([]Session, error) {
 			&i.PrevSummaryCutMessageID,
 			&i.CacheReadTokens,
 			&i.CacheCreationTokens,
+			&i.CacheInputTokens,
+			&i.LastCacheHitRate,
 		); err != nil {
 			return nil, err
 		}
@@ -294,7 +291,7 @@ UPDATE sessions
 SET
     title = ?
 WHERE id = ?
-RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens
+RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens, cache_input_tokens, last_cache_hit_rate
 `
 
 type RenameSessionParams struct {
@@ -323,6 +320,8 @@ func (q *Queries) RenameSession(ctx context.Context, arg RenameSessionParams) (S
 		&i.PrevSummaryCutMessageID,
 		&i.CacheReadTokens,
 		&i.CacheCreationTokens,
+		&i.CacheInputTokens,
+		&i.LastCacheHitRate,
 	)
 	return i, err
 }
@@ -331,7 +330,7 @@ const setSessionChannel = `-- name: SetSessionChannel :one
 UPDATE sessions
 SET channel = ?
 WHERE id = ?
-RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens
+RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens, cache_input_tokens, last_cache_hit_rate
 `
 
 type SetSessionChannelParams struct {
@@ -360,6 +359,8 @@ func (q *Queries) SetSessionChannel(ctx context.Context, arg SetSessionChannelPa
 		&i.PrevSummaryCutMessageID,
 		&i.CacheReadTokens,
 		&i.CacheCreationTokens,
+		&i.CacheInputTokens,
+		&i.LastCacheHitRate,
 	)
 	return i, err
 }
@@ -374,9 +375,11 @@ SET
     prompt_tokens = ?,
     completion_tokens = ?,
     cache_read_tokens = ?,
-    cache_creation_tokens = ?
+    cache_creation_tokens = ?,
+    cache_input_tokens = ?,
+    last_cache_hit_rate = ?
 WHERE id = ?
-RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens
+RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens, cache_input_tokens, last_cache_hit_rate
 `
 
 type SetSessionCheckpointParams struct {
@@ -388,6 +391,8 @@ type SetSessionCheckpointParams struct {
 	CompletionTokens        int64          `json:"completion_tokens"`
 	CacheReadTokens         int64          `json:"cache_read_tokens"`
 	CacheCreationTokens     int64          `json:"cache_creation_tokens"`
+	CacheInputTokens        int64          `json:"cache_input_tokens"`
+	LastCacheHitRate        float64        `json:"last_cache_hit_rate"`
 	ID                      string         `json:"id"`
 }
 
@@ -403,6 +408,8 @@ func (q *Queries) SetSessionCheckpoint(ctx context.Context, arg SetSessionCheckp
 		arg.CompletionTokens,
 		arg.CacheReadTokens,
 		arg.CacheCreationTokens,
+		arg.CacheInputTokens,
+		arg.LastCacheHitRate,
 		arg.ID,
 	)
 	var i Session
@@ -424,6 +431,8 @@ func (q *Queries) SetSessionCheckpoint(ctx context.Context, arg SetSessionCheckp
 		&i.PrevSummaryCutMessageID,
 		&i.CacheReadTokens,
 		&i.CacheCreationTokens,
+		&i.CacheInputTokens,
+		&i.LastCacheHitRate,
 	)
 	return i, err
 }
@@ -440,9 +449,11 @@ SET
     cost = ?,
     todos = ?,
     cache_read_tokens = ?,
-    cache_creation_tokens = ?
+    cache_creation_tokens = ?,
+    cache_input_tokens = ?,
+    last_cache_hit_rate = ?
 WHERE id = ?
-RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens
+RETURNING id, parent_session_id, title, message_count, prompt_tokens, completion_tokens, cost, updated_at, created_at, summary_message_id, todos, channel, summary_cut_message_id, prev_summary_message_id, prev_summary_cut_message_id, cache_read_tokens, cache_creation_tokens, cache_input_tokens, last_cache_hit_rate
 `
 
 type UpdateSessionParams struct {
@@ -456,6 +467,8 @@ type UpdateSessionParams struct {
 	Todos                   sql.NullString `json:"todos"`
 	CacheReadTokens         int64          `json:"cache_read_tokens"`
 	CacheCreationTokens     int64          `json:"cache_creation_tokens"`
+	CacheInputTokens        int64          `json:"cache_input_tokens"`
+	LastCacheHitRate        float64        `json:"last_cache_hit_rate"`
 	ID                      string         `json:"id"`
 }
 
@@ -474,6 +487,8 @@ func (q *Queries) UpdateSession(ctx context.Context, arg UpdateSessionParams) (S
 		arg.Todos,
 		arg.CacheReadTokens,
 		arg.CacheCreationTokens,
+		arg.CacheInputTokens,
+		arg.LastCacheHitRate,
 		arg.ID,
 	)
 	var i Session
@@ -495,6 +510,8 @@ func (q *Queries) UpdateSession(ctx context.Context, arg UpdateSessionParams) (S
 		&i.PrevSummaryCutMessageID,
 		&i.CacheReadTokens,
 		&i.CacheCreationTokens,
+		&i.CacheInputTokens,
+		&i.LastCacheHitRate,
 	)
 	return i, err
 }
