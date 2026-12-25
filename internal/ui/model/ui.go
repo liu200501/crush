@@ -116,12 +116,13 @@ const gitBranchFetchTimeout = 10 * time.Second
 // TextareaMaxHeight is the maximum height of the prompt textarea.
 const TextareaMaxHeight = 15
 
-// editorHeightMargin is the vertical margin added to the textarea height to
-// account for the attachments row (top) and bottom margin.
-const editorHeightMargin = 2
+// editorHeightMargin is the vertical margin added to the textarea height:
+// the attachments row, the rounded box borders, and the three rows of
+// context/status/hint chrome below the box.
+const editorHeightMargin = 6
 
 // TextareaMinHeight is the minimum height of the prompt textarea.
-const TextareaMinHeight = 3
+const TextareaMinHeight = 1
 
 // uiFocusState represents the current focus state of the UI.
 type uiFocusState uint8
@@ -1717,6 +1718,12 @@ func (m *UI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 
+		if m.activeInline == nil && msg.Button == tea.MouseLeft &&
+			msg.Y == m.layout.editor.Min.Y+2 &&
+			msg.X == m.layout.editor.Min.X+m.layout.editor.Dx()-2 {
+			return m, m.openDraftEditor()
+		}
+
 		if cmd := m.handleClickFocus(msg); cmd != nil {
 			cmds = append(cmds, cmd)
 		}
@@ -1953,6 +1960,15 @@ func (m *UI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				cmds = append(cmds, cmd)
 			}
 		}
+	case dialog.WorkspaceTreeLoadedMsg:
+		if tree, ok := m.dialog.Dialog(dialog.WorkspaceTreeID).(*dialog.WorkspaceTree); ok {
+			cmds = append(cmds, m.handleDialogAction(tree.HandleMsg(msg)))
+		}
+	case sessionRenamedMsg:
+		if m.session != nil && m.session.ID == msg.sessionID {
+			m.session.Title = msg.title
+		}
+		cmds = append(cmds, util.ReportInfo("Session renamed"))
 
 	case tea.KeyPressMsg:
 		if cmd := m.handleKeyPressMsg(msg); cmd != nil {
@@ -2779,7 +2795,16 @@ func (m *UI) handleDialogAction(action dialog.Action) tea.Cmd {
 
 	switch msg := action.(type) {
 	// Generic dialog messages
+	case draftSubmitAction:
+		m.dialog.CloseDialog(draftEditorID)
+		m.closeDraftEditor()
+		return m.handleKeyPressMsg(tea.KeyPressMsg{Code: tea.KeyEnter})
 	case dialog.ActionClose:
+		if front := m.dialog.DialogLast(); front != nil && front.ID() == draftEditorID {
+			m.dialog.CloseDialog(draftEditorID)
+			m.closeDraftEditor()
+			break
+		}
 		if isOnboarding && m.dialog.ContainsDialog(dialog.ModelsID) {
 			break
 		}
@@ -2835,7 +2860,12 @@ func (m *UI) handleDialogAction(action dialog.Action) tea.Cmd {
 		if !m.showsSession(msg.Session.ID) {
 			cmds = append(cmds, m.loadSession(msg.Session.ID))
 		}
-
+	case dialog.SessionRenameAction:
+		m.dialog.CloseDialog(dialog.SessionRenameID)
+		cmds = append(cmds, m.renameCurrentSessionCmd(msg.Title))
+	case dialog.WorkspaceOpenAction:
+		m.dialog.CloseDialog(dialog.WorkspaceTreeID)
+		cmds = append(cmds, m.openNewCrushInDirCmd(msg.Dir))
 	// Open dialog message.
 	case dialog.ActionOpenDialog:
 		m.dialog.CloseDialog(dialog.CommandsID)
@@ -3808,6 +3838,16 @@ func (m *UI) handleKeyPressMsg(msg tea.KeyPressMsg) tea.Cmd {
 				cmds = append(cmds, cmd)
 			}
 			return true
+		case key.Matches(msg, m.keyMap.RenameSession):
+			if cmd := m.openSessionRenameDialog(); cmd != nil {
+				cmds = append(cmds, cmd)
+			}
+			return true
+		case key.Matches(msg, m.keyMap.Workspaces):
+			if cmd := m.openWorkspaceTreeDialog(); cmd != nil {
+				cmds = append(cmds, cmd)
+			}
+			return true
 		case key.Matches(msg, m.keyMap.Chat.Details) && m.isCompact:
 			m.detailsOpen = !m.detailsOpen
 			m.updateLayoutAndSize()
@@ -3904,6 +3944,10 @@ func (m *UI) handleKeyPressMsg(msg tea.KeyPressMsg) tea.Cmd {
 	// Route all messages to dialog if one is open.
 	if m.dialog.HasDialogs() {
 		return m.handleDialogMsg(msg)
+	}
+
+	if m.activeInline == nil && key.Matches(msg, m.keyMap.Editor.ExpandDraft) {
+		return m.openDraftEditor()
 	}
 
 	// Tab always toggles focus between editor and chat, even when
@@ -4476,7 +4520,8 @@ func (m *UI) drawBackdrop(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 				m.inlineCursor = m.activeInline.Draw(scr, layout.editor)
 			}
 		} else {
-			editor := uv.NewStyledString(m.renderEditorView(scr.Bounds().Dx()))
+			editorWidth := layout.editor.Dx()
+			editor := uv.NewStyledString(m.renderEditorView(editorWidth))
 			editor.Draw(scr, layout.editor)
 			m.inlineCursor = nil
 		}
@@ -4503,11 +4548,7 @@ func (m *UI) drawBackdrop(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 				m.inlineCursor = m.activeInline.Draw(scr, layout.editor)
 			}
 		default:
-			editorWidth := scr.Bounds().Dx()
-			if !m.isCompact {
-				editorWidth -= layout.sidebar.Dx()
-			}
-			editor := uv.NewStyledString(m.renderEditorView(editorWidth))
+			editor := uv.NewStyledString(m.renderEditorView(layout.editor.Dx()))
 			editor.Draw(scr, layout.editor)
 			m.inlineCursor = nil
 		}
@@ -4558,8 +4599,8 @@ func (m *UI) drawBackdrop(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 
 		if m.textarea.Focused() {
 			cur := m.textarea.Cursor()
-			cur.X++                            // Adjust for app margins
-			cur.Y += m.layout.editor.Min.Y + 1 // Offset for attachments row
+			cur.X += m.layout.editor.Min.X + 1 // app margin + box border
+			cur.Y += m.layout.editor.Min.Y + 2 // attachments row + top border
 			return cur
 		}
 	}
@@ -4579,7 +4620,7 @@ func (m *UI) completionsRect() (image.Rectangle, bool) {
 		x = m.width - w
 	}
 	x = max(0, x)
-	y = max(0, y+1) // Offset for attachments row
+	y = max(0, y)
 	return image.Rect(x, y, x+w, y+h), true
 }
 
@@ -4791,6 +4832,7 @@ func (m *UI) ShortHelp() []key.Binding {
 			binds = append(
 				binds,
 				k.Editor.Newline,
+				k.Editor.ExpandDraft,
 			)
 		case uiFocusSidebar:
 			binds = append(
@@ -4912,6 +4954,8 @@ func (m *UI) FullHelp() [][]key.Binding {
 			commands,
 			k.Models,
 			k.Sessions,
+			k.RenameSession,
+			k.Workspaces,
 			k.ToggleYolo,
 		)
 		if hasSession {
@@ -5161,12 +5205,14 @@ func (m *UI) updateTextarea(msg tea.Msg) tea.Cmd {
 }
 
 // textareaArea is where the textarea is drawn inside layout.editor, below
-// the attachments row. renderEditorView always reserves that first row (an
-// empty line when there are none), so the textarea starts one row lower.
+// the attachments row and the rounded box's top border, and inside its side
+// borders. renderEditorView reserves one row for attachments and one for the
+// top border, and pads each textarea row with a border cell on each side.
 func (m *UI) textareaArea() image.Rectangle {
 	const attachmentsRow = 1
-	origin := image.Pt(m.layout.editor.Min.X, m.layout.editor.Min.Y+attachmentsRow)
-	return image.Rectangle{Min: origin, Max: origin.Add(image.Pt(m.layout.editor.Dx(), m.textarea.Height()))}
+	const topBorderRow = 1
+	origin := image.Pt(m.layout.editor.Min.X+1, m.layout.editor.Min.Y+attachmentsRow+topBorderRow)
+	return image.Rectangle{Min: origin, Max: origin.Add(image.Pt(max(0, m.textarea.Width()), m.textarea.Height()))}
 }
 
 // forwardMouseToTextarea forwards a mouse event to the textarea with
@@ -5231,8 +5277,10 @@ func (m *UI) updateSize() {
 	m.status.SetWidth(m.layout.status.Dx())
 
 	m.chat.SetSize(m.layout.main.Dx(), m.layout.main.Dy())
-	m.textarea.MaxHeight = TextareaMaxHeight
-	m.textarea.SetWidth(m.layout.editor.Dx())
+	if !m.dialog.ContainsDialog(draftEditorID) {
+		m.textarea.MaxHeight = TextareaMaxHeight
+		m.textarea.SetWidth(max(1, m.layout.editor.Dx()-2)) // rounded box side borders
+	}
 	if resizable, ok := m.activeInline.(dialog.ResizableInlineEditor); ok {
 		resizable.SetWidth(m.layout.editor.Dx())
 	}
@@ -6125,13 +6173,13 @@ func (m *UI) completionsPosition() image.Point {
 	cur := m.textarea.Cursor()
 	if cur == nil {
 		return image.Point{
-			X: m.layout.editor.Min.X,
-			Y: m.layout.editor.Min.Y,
+			X: m.layout.editor.Min.X + 1,
+			Y: m.layout.editor.Min.Y + 2,
 		}
 	}
 	return image.Point{
-		X: cur.X + m.layout.editor.Min.X,
-		Y: m.layout.editor.Min.Y + cur.Y,
+		X: cur.X + m.layout.editor.Min.X + 1,
+		Y: m.layout.editor.Min.Y + 2 + cur.Y,
 	}
 }
 
@@ -6267,17 +6315,57 @@ func (m *UI) randomizePlaceholders() {
 	m.readyPlaceholder = readyPlaceholders[rand.Intn(len(readyPlaceholders))]
 }
 
-// renderEditorView renders the editor view with attachments if any.
+// renderEditorView renders the editor inside a rounded box followed by the
+// context bar, status fields, and key hint.
 func (m *UI) renderEditorView(width int) string {
+	if width <= 0 {
+		return ""
+	}
+	t := m.com.Styles.Editor.Composer
+	border := t.BorderBlurred
+	if m.focus == uiFocusEditor {
+		border = t.BorderFocused
+	}
+	pad := 0
+	inner := width
+	if width >= 2 {
+		pad = 1
+		inner = width - 2
+	}
+
 	var attachmentsView string
 	if len(m.attachments.List()) > 0 {
-		attachmentsView = m.attachments.Render(width)
+		attachmentsView = padComposerLine(m.attachments.Render(width), width)
 	}
-	return strings.Join([]string{
+
+	lines := []string{
 		attachmentsView,
-		m.textarea.View(),
-		"", // margin at bottom of editor
-	}, "\n")
+		renderComposerBorder(width, "╭", "╮", border),
+	}
+	taLines := strings.Split(m.textarea.View(), "\n")
+	for i := 0; i < m.textarea.Height(); i++ {
+		var line string
+		if i < len(taLines) {
+			line = taLines[i]
+		}
+		if i == 0 && inner > 0 {
+			line = padComposerLine(line, inner-1) + t.StatusAccent.Render("⛶")
+		}
+		if pad > 0 {
+			lines = append(lines, border.Render("│")+padComposerLine(line, inner)+border.Render("│"))
+		} else {
+			lines = append(lines, padComposerLine(line, inner))
+		}
+	}
+	if width >= 2 {
+		lines = append(lines, renderComposerBorder(width, "╰", "╯", border))
+	}
+	lines = append(lines,
+		strings.Repeat(" ", pad)+m.renderComposerContextBar(inner)+strings.Repeat(" ", pad),
+		strings.Repeat(" ", pad)+m.renderComposerStatus(inner)+strings.Repeat(" ", pad),
+		strings.Repeat(" ", pad)+m.renderComposerHint(inner)+strings.Repeat(" ", pad),
+	)
+	return strings.Join(lines, "\n")
 }
 
 // cacheSidebarLogo renders and caches the sidebar logo at the specified width.
@@ -6922,6 +7010,62 @@ func (m *UI) openSessionsDialog() tea.Cmd {
 	picker := dialog.NewSessionsLoading(m.com)
 	m.dialog.OpenDialog(picker)
 	return m.listSessionsCmd(picker)
+}
+
+func (m *UI) openSessionRenameDialog() tea.Cmd {
+	if !m.hasSession() {
+		return util.ReportWarn("No active session to rename")
+	}
+	if m.dialog.ContainsDialog(dialog.SessionRenameID) {
+		m.dialog.BringToFront(dialog.SessionRenameID)
+		return nil
+	}
+	m.dialog.OpenDialog(dialog.NewSessionRename(m.com, m.session.Title))
+	return nil
+}
+
+type sessionRenamedMsg struct {
+	sessionID string
+	title     string
+}
+
+func (m *UI) renameCurrentSessionCmd(title string) tea.Cmd {
+	if m.session == nil {
+		return nil
+	}
+	sessionID := m.session.ID
+	return func() tea.Msg {
+		if _, err := m.com.Workspace.RenameSession(context.Background(), sessionID, title); err != nil {
+			return util.NewErrorMsg(err)
+		}
+		return sessionRenamedMsg{sessionID: sessionID, title: title}
+	}
+}
+
+func (m *UI) openWorkspaceTreeDialog() tea.Cmd {
+	if m.dialog.ContainsDialog(dialog.WorkspaceTreeID) {
+		m.dialog.BringToFront(dialog.WorkspaceTreeID)
+		return nil
+	}
+	tree := dialog.NewWorkspaceTree(m.com, m.com.Workspace.WorkingDir())
+	m.dialog.OpenDialog(tree)
+	root := tree.RootPath()
+	return func() tea.Msg { return dialog.LoadWorkspaceChildren(root) }
+}
+
+func (m *UI) openNewCrushInDirCmd(dir string) tea.Cmd {
+	exe, err := os.Executable()
+	if err != nil {
+		return util.ReportError(err)
+	}
+	cmd := exec.Command(exe)
+	cmd.Dir = dir
+	return tea.ExecProcess(cmd, func(err error) tea.Msg {
+		if err != nil {
+			return util.NewErrorMsg(err)
+		}
+		return nil
+	})
 }
 
 // listSessionsCmd lists the sessions for picker. The timeout keeps a server

@@ -214,6 +214,23 @@ type Styles struct {
 		PromptSysadminIconBlurred lipgloss.Style
 		PromptSysadminDotsFocused lipgloss.Style
 		PromptSysadminDotsBlurred lipgloss.Style
+
+		// Composer chrome around the editor: rounded border, context bar,
+		// and the status/hint strip below it.
+		Composer struct {
+			BorderFocused lipgloss.Style
+			BorderBlurred lipgloss.Style
+			BarTrack      lipgloss.Style
+			BarTrackText  lipgloss.Style
+			BarFrom       color.Color
+			BarTo         color.Color
+			BarWarning    color.Color
+			BarError      color.Color
+			StatusText    lipgloss.Style
+			StatusDim     lipgloss.Style
+			StatusAccent  lipgloss.Style
+			Hint          lipgloss.Style
+		}
 	}
 
 	// Radio

@@ -14,21 +14,25 @@ package proto
 // live SSE stream. Hold-only clients (streams == 0) do not contribute.
 // Like IsBusy, it is computed on read by REST handlers.
 type Session struct {
-	ID               string  `json:"id"`
-	ParentSessionID  string  `json:"parent_session_id"`
-	Title            string  `json:"title"`
-	MessageCount     int64   `json:"message_count"`
-	PromptTokens     int64   `json:"prompt_tokens"`
-	CompletionTokens int64   `json:"completion_tokens"`
-	EstimatedUsage   bool    `json:"estimated_usage,omitempty"`
-	SummaryMessageID string  `json:"summary_message_id"`
-	Cost             float64 `json:"cost"`
-	Todos            []Todo  `json:"todos,omitempty"`
-	Channel          string  `json:"channel,omitempty"`
-	CreatedAt        int64   `json:"created_at"`
-	UpdatedAt        int64   `json:"updated_at"`
-	IsBusy           bool    `json:"is_busy"`
-	AttachedClients  int     `json:"attached_clients"`
+	ID                  string  `json:"id"`
+	ParentSessionID     string  `json:"parent_session_id"`
+	Title               string  `json:"title"`
+	MessageCount        int64   `json:"message_count"`
+	PromptTokens        int64   `json:"prompt_tokens"`
+	CompletionTokens    int64   `json:"completion_tokens"`
+	CacheReadTokens     int64   `json:"cache_read_tokens,omitempty"`
+	CacheCreationTokens int64   `json:"cache_creation_tokens,omitempty"`
+	CacheInputTokens    int64   `json:"cache_input_tokens,omitempty"`
+	LastCacheHitRate    float64 `json:"last_cache_hit_rate,omitempty"`
+	EstimatedUsage      bool    `json:"estimated_usage,omitempty"`
+	SummaryMessageID    string  `json:"summary_message_id"`
+	Cost                float64 `json:"cost"`
+	Todos               []Todo  `json:"todos,omitempty"`
+	Channel             string  `json:"channel,omitempty"`
+	CreatedAt           int64   `json:"created_at"`
+	UpdatedAt           int64   `json:"updated_at"`
+	IsBusy              bool    `json:"is_busy"`
+	AttachedClients     int     `json:"attached_clients"`
 }
 
 // SessionRename is the body of PUT /workspaces/{id}/sessions/{sid}.

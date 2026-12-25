@@ -6,6 +6,7 @@ type KeyMap struct {
 	Editor struct {
 		SendMessage key.Binding
 		OpenEditor  key.Binding
+		ExpandDraft key.Binding
 		Newline     key.Binding
 		AddImage    key.Binding
 		PasteImage  key.Binding
@@ -85,16 +86,18 @@ type KeyMap struct {
 	}
 
 	// Global key maps
-	Quit       key.Binding
-	Help       key.Binding
-	Commands   key.Binding
-	Models     key.Binding
-	Suspend    key.Binding
-	Sessions   key.Binding
-	Tab        key.Binding
-	ToggleYolo key.Binding
-	ShiftTab   key.Binding
-	ModeMenu   key.Binding
+	Quit          key.Binding
+	Help          key.Binding
+	Commands      key.Binding
+	Models        key.Binding
+	Suspend       key.Binding
+	Sessions      key.Binding
+	RenameSession key.Binding
+	Workspaces    key.Binding
+	Tab           key.Binding
+	ToggleYolo    key.Binding
+	ShiftTab      key.Binding
+	ModeMenu      key.Binding
 }
 
 func DefaultKeyMap() KeyMap {
@@ -123,6 +126,14 @@ func DefaultKeyMap() KeyMap {
 			key.WithKeys("ctrl+s"),
 			key.WithHelp("ctrl+s", "sessions"),
 		),
+		RenameSession: key.NewBinding(
+			key.WithKeys("f2"),
+			key.WithHelp("f2", "rename"),
+		),
+		Workspaces: key.NewBinding(
+			key.WithKeys("ctrl+w"),
+			key.WithHelp("ctrl+w", "workspaces"),
+		),
 		Tab: key.NewBinding(
 			key.WithKeys("tab"),
 			key.WithHelp("tab", "change focus"),
@@ -148,6 +159,10 @@ func DefaultKeyMap() KeyMap {
 	km.Editor.OpenEditor = key.NewBinding(
 		key.WithKeys("ctrl+o"),
 		key.WithHelp("ctrl+o", "open editor"),
+	)
+	km.Editor.ExpandDraft = key.NewBinding(
+		key.WithKeys("ctrl+shift+e"),
+		key.WithHelp("ctrl+shift+e", "expand"),
 	)
 	km.Editor.Newline = key.NewBinding(
 		key.WithKeys("shift+enter", "alt+enter", "ctrl+j"),

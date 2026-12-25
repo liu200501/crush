@@ -2150,6 +2150,12 @@ func updateSessionTokenCounters(session *session.Session, usage fantasy.Usage) {
 	if promptTokens := contextTokens(usage); promptTokens != 0 {
 		session.PromptTokens = promptTokens
 	}
+	session.CacheInputTokens += usage.InputTokens
+	session.CacheReadTokens += usage.CacheReadTokens
+	session.CacheCreationTokens += usage.CacheCreationTokens
+	if total := usage.InputTokens + usage.CacheReadTokens + usage.CacheCreationTokens; total > 0 {
+		session.LastCacheHitRate = float64(usage.CacheReadTokens) / float64(total)
+	}
 }
 
 func (a *sessionAgent) Cancel(sessionID string) {

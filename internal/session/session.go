@@ -57,14 +57,18 @@ func HasIncompleteTodos(todos []Todo) bool {
 }
 
 type Session struct {
-	ID               string
-	ParentSessionID  string
-	Title            string
-	MessageCount     int64
-	PromptTokens     int64
-	CompletionTokens int64
-	EstimatedUsage   bool
-	SummaryMessageID string
+	ID                  string
+	ParentSessionID     string
+	Title               string
+	MessageCount        int64
+	PromptTokens        int64
+	CompletionTokens    int64
+	CacheReadTokens     int64
+	CacheCreationTokens int64
+	CacheInputTokens    int64
+	LastCacheHitRate    float64
+	EstimatedUsage      bool
+	SummaryMessageID    string
 	// SummaryCutMessageID is the first message the checkpoint left untouched.
 	// Everything before it was folded into the summary; everything from it on
 	// still goes to the model verbatim. Empty when a checkpoint replaced the
@@ -321,6 +325,10 @@ func (s *service) Save(ctx context.Context, session Session) (Session, error) {
 		ID:                      session.ID,
 		PromptTokens:            session.PromptTokens,
 		CompletionTokens:        session.CompletionTokens,
+		CacheReadTokens:         session.CacheReadTokens,
+		CacheCreationTokens:     session.CacheCreationTokens,
+		CacheInputTokens:        session.CacheInputTokens,
+		LastCacheHitRate:        session.LastCacheHitRate,
 		SummaryMessageID:        nullString(session.SummaryMessageID),
 		SummaryCutMessageID:     nullString(session.SummaryCutMessageID),
 		PrevSummaryMessageID:    nullString(session.PrevSummaryMessageID),
@@ -344,6 +352,10 @@ func (s *service) SaveCheckpoint(ctx context.Context, session Session) (Session,
 		PrevSummaryCutMessageID: nullString(session.PrevSummaryCutMessageID),
 		PromptTokens:            session.PromptTokens,
 		CompletionTokens:        session.CompletionTokens,
+		CacheReadTokens:         session.CacheReadTokens,
+		CacheCreationTokens:     session.CacheCreationTokens,
+		CacheInputTokens:        session.CacheInputTokens,
+		LastCacheHitRate:        session.LastCacheHitRate,
 	})
 	if err != nil {
 		return Session{}, notFound(err)
@@ -483,13 +495,17 @@ func (s *service) fromDBItem(item db.Session) Session {
 		slog.Error("Failed to unmarshal todos", "session_id", item.ID, "error", err)
 	}
 	return Session{
-		ID:               item.ID,
-		ParentSessionID:  item.ParentSessionID.String,
-		Title:            item.Title,
-		MessageCount:     item.MessageCount,
-		PromptTokens:     item.PromptTokens,
-		CompletionTokens: item.CompletionTokens,
-		SummaryMessageID: item.SummaryMessageID.String,
+		ID:                  item.ID,
+		ParentSessionID:     item.ParentSessionID.String,
+		Title:               item.Title,
+		MessageCount:        item.MessageCount,
+		PromptTokens:        item.PromptTokens,
+		CompletionTokens:    item.CompletionTokens,
+		CacheReadTokens:     item.CacheReadTokens,
+		CacheCreationTokens: item.CacheCreationTokens,
+		CacheInputTokens:    item.CacheInputTokens,
+		LastCacheHitRate:    item.LastCacheHitRate,
+		SummaryMessageID:    item.SummaryMessageID.String,
 		// Deliberately not the column name: keep the domain field adjacent to
 		// the checkpoint it belongs to.
 		SummaryCutMessageID:     item.SummaryCutMessageID.String,
