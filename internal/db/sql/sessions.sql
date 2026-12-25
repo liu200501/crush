@@ -54,7 +54,9 @@ SET
     prev_summary_message_id = ?,
     prev_summary_cut_message_id = ?,
     cost = ?,
-    todos = ?
+    todos = ?,
+    cache_read_tokens = ?,
+    cache_creation_tokens = ?
 WHERE id = ?
 RETURNING *;
 
@@ -85,9 +87,18 @@ SET
     prev_summary_message_id = ?,
     prev_summary_cut_message_id = ?,
     prompt_tokens = ?,
-    completion_tokens = ?
+    completion_tokens = ?,
+    cache_read_tokens = ?,
+    cache_creation_tokens = ?
 WHERE id = ?
 RETURNING *;
+
+-- name: AddSessionCacheUsage :exec
+UPDATE sessions
+SET
+    cache_read_tokens = cache_read_tokens + ?,
+    cache_creation_tokens = cache_creation_tokens + ?
+WHERE id = ?;
 
 -- name: AddSessionCost :one
 UPDATE sessions

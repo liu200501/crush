@@ -2111,19 +2111,21 @@ func protoToMCPEventType(t proto.MCPEventType) mcp.EventType {
 // payload directly before this conversion runs.
 func protoToSession(s proto.Session) session.Session {
 	return session.Session{
-		ID:               s.ID,
-		ParentSessionID:  s.ParentSessionID,
-		Title:            s.Title,
-		SummaryMessageID: s.SummaryMessageID,
-		MessageCount:     s.MessageCount,
-		PromptTokens:     s.PromptTokens,
-		CompletionTokens: s.CompletionTokens,
-		EstimatedUsage:   s.EstimatedUsage,
-		Cost:             s.Cost,
-		Todos:            protoToTodos(s.Todos),
-		Channel:          s.Channel,
-		CreatedAt:        s.CreatedAt,
-		UpdatedAt:        s.UpdatedAt,
+		ID:                  s.ID,
+		ParentSessionID:     s.ParentSessionID,
+		Title:               s.Title,
+		SummaryMessageID:    s.SummaryMessageID,
+		MessageCount:        s.MessageCount,
+		PromptTokens:        s.PromptTokens,
+		CompletionTokens:    s.CompletionTokens,
+		CacheReadTokens:     s.CacheReadTokens,
+		CacheCreationTokens: s.CacheCreationTokens,
+		EstimatedUsage:      s.EstimatedUsage,
+		Cost:                s.Cost,
+		Todos:               protoToTodos(s.Todos),
+		Channel:             s.Channel,
+		CreatedAt:           s.CreatedAt,
+		UpdatedAt:           s.UpdatedAt,
 	}
 }
 

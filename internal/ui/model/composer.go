@@ -107,6 +107,8 @@ func (m *UI) renderComposerContextBar(width int) string {
 			if ansi.StringWidth(readout) > freeWidth {
 				readout = fmt.Sprintf("%.1f%%", ratio*100)
 			}
+		} else if ansi.StringWidth("窗口未知") <= freeWidth {
+			readout = "窗口未知"
 		}
 		if w := ansi.StringWidth(readout); w <= freeWidth {
 			out.WriteString(t.BarTrack.Render(strings.Repeat(" ", freeWidth-w)))
@@ -160,6 +162,10 @@ func (m *UI) renderComposerStatus(width int) string {
 	if mode := m.composerModeLabel(); mode != "" {
 		parts = append(parts, t.StatusAccent.Render(mode))
 	}
+	if m.session != nil && m.session.PromptTokens > 0 {
+		hit := float64(m.session.CacheReadTokens) / float64(m.session.PromptTokens) * 100
+		parts = append(parts, t.StatusDim.Render("缓存 ")+t.StatusText.Render(fmt.Sprintf("%.1f%%", hit)))
+	}
 	if m.com.Workspace != nil {
 		if cwd := filepath.Base(m.com.Workspace.WorkingDir()); cwd != "" && cwd != "." && cwd != "/" {
 			parts = append(parts, t.StatusText.Render(cwd))
@@ -172,6 +178,12 @@ func (m *UI) renderComposerStatus(width int) string {
 		right = t.StatusDim.Render("ctx ") + t.StatusText.Render(fmt.Sprintf(
 			"%d%% (%s/%s)", pct, formatComposerTokens(used), formatComposerTokens(window),
 		))
+	} else {
+		unknown := "未知"
+		if used > 0 {
+			unknown = formatComposerTokens(used) + " / 未知"
+		}
+		right = t.StatusDim.Render("ctx ") + t.StatusText.Render(unknown)
 	}
 	left := strings.Join(parts, sep)
 	right = ansi.Truncate(right, width, "…")

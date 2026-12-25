@@ -88,4 +88,6 @@ type Session struct {
 	SummaryCutMessageID     sql.NullString `json:"summary_cut_message_id"`
 	PrevSummaryMessageID    sql.NullString `json:"prev_summary_message_id"`
 	PrevSummaryCutMessageID sql.NullString `json:"prev_summary_cut_message_id"`
+	CacheReadTokens         int64          `json:"cache_read_tokens"`
+	CacheCreationTokens     int64          `json:"cache_creation_tokens"`
 }

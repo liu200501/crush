@@ -24,6 +24,9 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.addSessionCacheUsageStmt, err = db.PrepareContext(ctx, addSessionCacheUsage); err != nil {
+		return nil, fmt.Errorf("error preparing query AddSessionCacheUsage: %w", err)
+	}
 	if q.addSessionCostStmt, err = db.PrepareContext(ctx, addSessionCost); err != nil {
 		return nil, fmt.Errorf("error preparing query AddSessionCost: %w", err)
 	}
@@ -209,6 +212,11 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
+	if q.addSessionCacheUsageStmt != nil {
+		if cerr := q.addSessionCacheUsageStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addSessionCacheUsageStmt: %w", cerr)
+		}
+	}
 	if q.addSessionCostStmt != nil {
 		if cerr := q.addSessionCostStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addSessionCostStmt: %w", cerr)
@@ -548,6 +556,7 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                                   DBTX
 	tx                                   *sql.Tx
+	addSessionCacheUsageStmt             *sql.Stmt
 	addSessionCostStmt                   *sql.Stmt
 	countLedgerEntriesStmt               *sql.Stmt
 	createFileStmt                       *sql.Stmt
@@ -614,6 +623,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                                   tx,
 		tx:                                   tx,
+		addSessionCacheUsageStmt:             q.addSessionCacheUsageStmt,
 		addSessionCostStmt:                   q.addSessionCostStmt,
 		countLedgerEntriesStmt:               q.countLedgerEntriesStmt,
 		createFileStmt:                       q.createFileStmt,

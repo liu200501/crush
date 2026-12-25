@@ -1718,6 +1718,12 @@ func (m *UI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 
+		if m.activeInline == nil && msg.Button == tea.MouseLeft &&
+			msg.Y == m.layout.editor.Min.Y+2 &&
+			msg.X == m.layout.editor.Min.X+m.layout.editor.Dx()-2 {
+			return m, m.openDraftEditor()
+		}
+
 		if cmd := m.handleClickFocus(msg); cmd != nil {
 			cmds = append(cmds, cmd)
 		}
@@ -2780,7 +2786,16 @@ func (m *UI) handleDialogAction(action dialog.Action) tea.Cmd {
 
 	switch msg := action.(type) {
 	// Generic dialog messages
+	case draftSubmitAction:
+		m.dialog.CloseFrontDialog()
+		m.closeDraftEditor()
+		return m.handleKeyPressMsg(tea.KeyPressMsg{Code: tea.KeyEnter})
 	case dialog.ActionClose:
+		if m.dialog.ContainsDialog(draftEditorID) {
+			m.dialog.CloseFrontDialog()
+			m.closeDraftEditor()
+			break
+		}
 		if isOnboarding && m.dialog.ContainsDialog(dialog.ModelsID) {
 			break
 		}
@@ -6299,6 +6314,9 @@ func (m *UI) renderEditorView(width int) string {
 		var line string
 		if i < len(taLines) {
 			line = taLines[i]
+		}
+		if i == 0 && inner > 0 {
+			line = padComposerLine(line, inner-1) + t.StatusDim.Render("⛶")
 		}
 		if pad > 0 {
 			lines = append(lines, border.Render("│")+padComposerLine(line, inner)+border.Render("│"))
