@@ -3,8 +3,10 @@ package config
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -12,6 +14,7 @@ import (
 
 	"charm.land/catwalk/v3/pkg/catwalk"
 	"github.com/charmbracelet/crush/internal/discover"
+	"github.com/charmbracelet/crush/internal/home"
 )
 
 // discoveryProbeTimeout bounds the inline probe of a provider that has no
@@ -112,6 +115,8 @@ func (s *ConfigStore) probeAndCache(ctx context.Context, jobs []discoveryJob, re
 			}
 			if enricher := discover.GetEnricher(job.providerType); enricher != nil {
 				models, _ = enricher.EnrichModels(ctx, job.cfg, resolver, models)
+			} else {
+				models = applyMagpieVision(job.providerType, models)
 			}
 			slog.Info("Discovered models for provider", "provider", job.id, "count", len(models))
 			s.cacheModels(job, models)
@@ -142,7 +147,7 @@ func (s *ConfigStore) cachedModels(job discoveryJob) ([]catwalk.Model, bool) {
 	if err != nil || entry.BaseURL != job.cfg.BaseURL {
 		return nil, false
 	}
-	return entry.Models, true
+	return applyMagpieVision(job.providerType, entry.Models), true
 }
 
 func (s *ConfigStore) cacheModels(job discoveryJob, models []catwalk.Model) {
@@ -154,6 +159,48 @@ func (s *ConfigStore) cacheModels(job discoveryJob, models []catwalk.Model) {
 	if err := newCache[discoveredModels](path).Store(entry); err != nil {
 		slog.Warn("Failed to cache discovered models", "provider", job.id, "error", err)
 	}
+}
+
+type magpieModelSnapshot struct {
+	Models map[string]struct {
+		Modalities struct {
+			Input []string `json:"input"`
+		} `json:"modalities"`
+	} `json:"models"`
+}
+
+func magpieVisionModels() map[string]bool {
+	path := filepath.Join(home.Config(), "magpie", "magpie-dumate", "models.snapshot.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var snapshot magpieModelSnapshot
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		slog.Warn("Failed to parse magpie model snapshot", "path", path, "error", err)
+		return nil
+	}
+	vision := make(map[string]bool, len(snapshot.Models))
+	for id, m := range snapshot.Models {
+		vision[id] = slices.Contains(m.Modalities.Input, "image")
+	}
+	return vision
+}
+
+func applyMagpieVision(providerType string, models []catwalk.Model) []catwalk.Model {
+	if providerType != "completions" || len(models) == 0 {
+		return models
+	}
+	vision := magpieVisionModels()
+	if len(vision) == 0 {
+		return models
+	}
+	for i := range models {
+		if supports, ok := vision[models[i].ID]; ok {
+			models[i].Capabilities.Vision = supports
+		}
+	}
+	return models
 }
 
 // mergeModels appends the discovered models whose IDs the config does not
