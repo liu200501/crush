@@ -972,6 +972,27 @@ func quickStyle(o quickStyleOpts) Styles {
 	s.Editor.PromptSysadminDotsFocused = lipgloss.NewStyle().MarginRight(1).Foreground(o.destructive).SetString(":::")
 	s.Editor.PromptSysadminDotsBlurred = s.Editor.PromptSysadminDotsFocused.Foreground(o.fgMoreSubtle)
 
+	// Composer chrome. The bar ramps from a deep tint to the info hue so
+	// context usage reads as a quiet fill that brightens as it grows.
+	s.Editor.Composer.BorderFocused = lipgloss.NewStyle().Foreground(o.fgMostSubtle)
+	s.Editor.Composer.BorderBlurred = lipgloss.NewStyle().Foreground(o.separator)
+	s.Editor.Composer.BarTrack = lipgloss.NewStyle().Background(o.bgMostVisible)
+	s.Editor.Composer.BarTrackText = lipgloss.NewStyle().Foreground(o.fgSubtle)
+	s.Editor.Composer.BarFrom = o.infoMostSubtle
+	s.Editor.Composer.BarTo = o.info
+	if s.Editor.Composer.BarFrom == nil {
+		s.Editor.Composer.BarFrom = o.primary
+	}
+	if s.Editor.Composer.BarTo == nil {
+		s.Editor.Composer.BarTo = s.Editor.Composer.BarFrom
+	}
+	s.Editor.Composer.BarWarning = o.warning
+	s.Editor.Composer.BarError = o.error
+	s.Editor.Composer.StatusText = lipgloss.NewStyle().Foreground(o.fgSubtle)
+	s.Editor.Composer.StatusDim = lipgloss.NewStyle().Foreground(o.fgMostSubtle)
+	s.Editor.Composer.StatusAccent = lipgloss.NewStyle().Foreground(o.fgBase)
+	s.Editor.Composer.Hint = lipgloss.NewStyle().Foreground(o.fgSubtle)
+
 	s.Radio.On = lipgloss.NewStyle().Foreground(o.fgSubtle).SetString(RadioOn)
 	s.Radio.Off = lipgloss.NewStyle().Foreground(o.fgSubtle).SetString(RadioOff)
 	s.Radio.Label = lipgloss.NewStyle().Foreground(o.fgSubtle)

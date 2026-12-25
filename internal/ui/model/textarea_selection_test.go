@@ -70,11 +70,11 @@ func TestTextareaMouseSelection(t *testing.T) {
 	}
 	u.textarea.CursorStart()
 
-	// The textarea renders one row below the editor top (the attachments
-	// row is always reserved, even when empty). The default prompt
+	// The textarea renders below the attachments row and the rounded box's
+	// top border, and inside the left border cell. The default prompt
 	// ("┃ ") is 2 cells wide.
-	startX := u.layout.editor.Min.X + 2
-	y := u.layout.editor.Min.Y + 1
+	startX := u.layout.editor.Min.X + 3
+	y := u.layout.editor.Min.Y + 2
 
 	_, _ = u.Update(tea.MouseClickMsg(tea.Mouse{X: startX, Y: y, Button: uv.MouseLeft}))
 	require.True(t, u.textareaMouseSelecting)

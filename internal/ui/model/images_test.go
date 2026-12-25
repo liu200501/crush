@@ -74,6 +74,6 @@ func TestImageAttachmentsShowNoPreview(t *testing.T) {
 	})
 
 	require.Equal(t, editorHeight, m.layout.editor.Dy())
-	require.Equal(t, m.layout.editor.Min.Y+1, m.textareaArea().Min.Y)
+	require.Equal(t, m.layout.editor.Min.Y+2, m.textareaArea().Min.Y)
 	require.Empty(t, m.viewImages())
 }
