@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/crush/internal/ui/common"
 	"github.com/charmbracelet/crush/internal/ui/dialog"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/ultraviolet/screen"
@@ -24,11 +25,12 @@ type draftSubmitAction struct{}
 // a line-number gutter, live stats, caret position, hints, and send/collapse
 // buttons. It shares the UI's textarea so collapsing keeps the draft intact.
 type draftEditor struct {
-	ui *UI
+	ui      *UI
+	noWidth int
 }
 
-func newDraftEditor(ui *UI) *draftEditor {
-	return &draftEditor{ui: ui}
+func newDraftEditor(ui *UI, noWidth int) *draftEditor {
+	return &draftEditor{ui: ui, noWidth: noWidth}
 }
 
 func (d *draftEditor) ID() string { return draftEditorID }
@@ -42,12 +44,14 @@ func (d *draftEditor) HandleMsg(msg tea.Msg) dialog.Action {
 		case "ctrl+enter":
 			return draftSubmitAction{}
 		}
-		_, cmd := d.ui.textarea.Update(m)
+		var cmd tea.Cmd
+		d.ui.textarea, cmd = d.ui.textarea.Update(m)
 		if cmd != nil {
 			return dialog.ActionCmd{Cmd: cmd}
 		}
 	case tea.PasteMsg:
-		_, cmd := d.ui.textarea.Update(m)
+		var cmd tea.Cmd
+		d.ui.textarea, cmd = d.ui.textarea.Update(m)
 		if cmd != nil {
 			return dialog.ActionCmd{Cmd: cmd}
 		}
@@ -55,31 +59,37 @@ func (d *draftEditor) HandleMsg(msg tea.Msg) dialog.Action {
 		if action := d.handleButtonClick(m); action != nil {
 			return action
 		}
-		e := tea.Mouse(m)
-		e.X -= d.ui.layout.editor.Min.X + 2 // border + padding
-		e.Y -= d.ui.layout.editor.Min.Y + 2 // border + title row
-		_, cmd := d.ui.textarea.Update(tea.MouseClickMsg(e))
-		if cmd != nil {
-			return dialog.ActionCmd{Cmd: cmd}
+		if m.Button == uv.MouseLeft {
+			x, y := m.X-2, m.Y-2 // border + padding / title row
+			if x >= 0 && y >= 0 && y < d.ui.textarea.Height() {
+				d.ui.textareaMouseSelecting = true
+				d.ui.textarea.BeginSelection(x, y)
+			}
 		}
 	case tea.MouseMotionMsg:
-		e := tea.Mouse(m)
-		e.X -= d.ui.layout.editor.Min.X + 2
-		e.Y -= d.ui.layout.editor.Min.Y + 2
-		_, cmd := d.ui.textarea.Update(tea.MouseMotionMsg(e))
-		if cmd != nil {
-			return dialog.ActionCmd{Cmd: cmd}
+		if d.ui.textareaMouseSelecting {
+			d.ui.textarea.ExtendSelection(m.X-2, m.Y-2)
 		}
 	case tea.MouseReleaseMsg:
-		e := tea.Mouse(m)
-		e.X -= d.ui.layout.editor.Min.X + 2
-		e.Y -= d.ui.layout.editor.Min.Y + 2
-		_, cmd := d.ui.textarea.Update(tea.MouseReleaseMsg(e))
+		if d.ui.textareaMouseSelecting {
+			d.ui.textarea.EndSelection()
+			d.ui.textareaMouseSelecting = false
+		}
+	case tea.MouseWheelMsg:
+		var cmd tea.Cmd
+		d.ui.textarea, cmd = d.ui.textarea.Update(m)
 		if cmd != nil {
 			return dialog.ActionCmd{Cmd: cmd}
 		}
-	case tea.MouseWheelMsg:
-		_, cmd := d.ui.textarea.Update(m)
+	case common.CoalescedWheelMsg:
+		mouse := m.Mouse
+		if m.DeltaY > 0 {
+			mouse.Button = tea.MouseWheelDown
+		} else if m.DeltaY < 0 {
+			mouse.Button = tea.MouseWheelUp
+		}
+		var cmd tea.Cmd
+		d.ui.textarea, cmd = d.ui.textarea.Update(tea.MouseWheelMsg(mouse))
 		if cmd != nil {
 			return dialog.ActionCmd{Cmd: cmd}
 		}
@@ -95,7 +105,7 @@ func (d *draftEditor) handleButtonClick(e tea.MouseClickMsg) dialog.Action {
 	}
 	send := " ⏎ 发送 (Ctrl+Enter) "
 	collapse := "收起 (Esc)"
-	sendStart := 3 // border + padding + leading space
+	sendStart := 2 // border + padding
 	collapseStart := sendStart + ansi.StringWidth(send) + 1
 	switch {
 	case e.X >= sendStart && e.X < sendStart+ansi.StringWidth(send):
@@ -106,12 +116,29 @@ func (d *draftEditor) handleButtonClick(e tea.MouseClickMsg) dialog.Action {
 	return nil
 }
 
+// syncGutter keeps the line-number gutter width in step with the current
+// logical line count, as dsh-TUI recomputes editorNoWidth on every render.
+func (d *draftEditor) syncGutter() {
+	logicalLines := strings.Count(d.ui.textarea.Value(), "\n") + 1
+	noWidth := max(2, len(strconv.Itoa(logicalLines)))
+	if noWidth == d.noWidth {
+		return
+	}
+	d.noWidth = noWidth
+	t := d.ui.com.Styles.Editor.Composer
+	d.ui.textarea.SetPromptFunc(noWidth+3, func(info textarea.PromptInfo) string {
+		return t.StatusDim.Render(fmt.Sprintf("%*d", noWidth, info.LineNumber+1)) + "   "
+	})
+	d.ui.textarea.SetWidth(max(1, d.ui.width-4))
+}
+
 // Draw renders dsh-TUI's expanded editor chrome around the fullscreen textarea.
 func (d *draftEditor) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	w, h := area.Dx(), area.Dy()
 	if w < 8 || h < 7 {
 		return nil
 	}
+	d.syncGutter()
 	screen.ClearArea(scr, area)
 
 	t := d.ui.com.Styles.Editor.Composer
@@ -124,6 +151,7 @@ func (d *draftEditor) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	}
 	rightAligned := func(left, right string) string {
 		avail := max(0, inner-2-ansi.StringWidth(right))
+		right = ansi.Truncate(right, max(0, inner-2), "")
 		return padComposerLine(ansi.Truncate(left, avail, "…"), avail) + right
 	}
 
@@ -178,17 +206,19 @@ func (m *UI) openDraftEditor() tea.Cmd {
 	// logical line count; editorMaxRows = terminalRows - EDITOR_CHROME_ROWS.
 	logicalLines := strings.Count(m.textarea.Value(), "\n") + 1
 	noWidth := max(2, len(strconv.Itoa(logicalLines)))
-	gutter := noWidth + 3
 	t := m.com.Styles.Editor.Composer
-	m.textarea.SetPromptFunc(gutter, func(info textarea.PromptInfo) string {
+	m.textarea.SetPromptFunc(noWidth+3, func(info textarea.PromptInfo) string {
 		return t.StatusDim.Render(fmt.Sprintf("%*d", noWidth, info.LineNumber+1)) + "   "
 	})
 	m.textarea.DynamicHeight = false
-	m.textarea.SetWidth(max(1, m.width-4-gutter))
+	m.textarea.MaxHeight = 0 // dsh-TUI has no 15-line cap in the expanded editor
+	m.textarea.SetWidth(max(1, m.width-4))
 	m.textarea.SetHeight(max(1, m.height-5))
+	m.focus = uiFocusEditor
+	m.chat.Blur()
 	m.textarea.Focus()
-	m.dialog.OpenDialog(newDraftEditor(m))
-	return m.textarea.Focus()
+	m.dialog.OpenDialog(newDraftEditor(m, noWidth))
+	return nil
 }
 
 func (m *UI) closeDraftEditor() {
@@ -196,6 +226,7 @@ func (m *UI) closeDraftEditor() {
 	m.textarea.DynamicHeight = true
 	m.textarea.MinHeight = TextareaMinHeight
 	m.textarea.MaxHeight = TextareaMaxHeight
+	m.textarea.SetHeight(TextareaMinHeight)
 	m.textarea.Focus()
 	m.updateLayoutAndSize()
 }

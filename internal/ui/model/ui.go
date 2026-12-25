@@ -1961,9 +1961,11 @@ func (m *UI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case dialog.WorkspaceTreeLoadedMsg:
-		cmds = append(cmds, m.handleDialogMsg(msg))
+		if tree, ok := m.dialog.Dialog(dialog.WorkspaceTreeID).(*dialog.WorkspaceTree); ok {
+			cmds = append(cmds, m.handleDialogAction(tree.HandleMsg(msg)))
+		}
 	case sessionRenamedMsg:
-		if m.session != nil {
+		if m.session != nil && m.session.ID == msg.sessionID {
 			m.session.Title = msg.title
 		}
 		cmds = append(cmds, util.ReportInfo("Session renamed"))
@@ -2794,12 +2796,12 @@ func (m *UI) handleDialogAction(action dialog.Action) tea.Cmd {
 	switch msg := action.(type) {
 	// Generic dialog messages
 	case draftSubmitAction:
-		m.dialog.CloseFrontDialog()
+		m.dialog.CloseDialog(draftEditorID)
 		m.closeDraftEditor()
 		return m.handleKeyPressMsg(tea.KeyPressMsg{Code: tea.KeyEnter})
 	case dialog.ActionClose:
-		if m.dialog.ContainsDialog(draftEditorID) {
-			m.dialog.CloseFrontDialog()
+		if front := m.dialog.DialogLast(); front != nil && front.ID() == draftEditorID {
+			m.dialog.CloseDialog(draftEditorID)
 			m.closeDraftEditor()
 			break
 		}
@@ -5275,8 +5277,10 @@ func (m *UI) updateSize() {
 	m.status.SetWidth(m.layout.status.Dx())
 
 	m.chat.SetSize(m.layout.main.Dx(), m.layout.main.Dy())
-	m.textarea.MaxHeight = TextareaMaxHeight
-	m.textarea.SetWidth(max(1, m.layout.editor.Dx()-2)) // rounded box side borders
+	if !m.dialog.ContainsDialog(draftEditorID) {
+		m.textarea.MaxHeight = TextareaMaxHeight
+		m.textarea.SetWidth(max(1, m.layout.editor.Dx()-2)) // rounded box side borders
+	}
 	if resizable, ok := m.activeInline.(dialog.ResizableInlineEditor); ok {
 		resizable.SetWidth(m.layout.editor.Dx())
 	}
@@ -7021,7 +7025,8 @@ func (m *UI) openSessionRenameDialog() tea.Cmd {
 }
 
 type sessionRenamedMsg struct {
-	title string
+	sessionID string
+	title     string
 }
 
 func (m *UI) renameCurrentSessionCmd(title string) tea.Cmd {
@@ -7033,7 +7038,7 @@ func (m *UI) renameCurrentSessionCmd(title string) tea.Cmd {
 		if _, err := m.com.Workspace.RenameSession(context.Background(), sessionID, title); err != nil {
 			return util.NewErrorMsg(err)
 		}
-		return sessionRenamedMsg{title: title}
+		return sessionRenamedMsg{sessionID: sessionID, title: title}
 	}
 }
 

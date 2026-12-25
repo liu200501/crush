@@ -36,6 +36,7 @@ type workspaceNode struct {
 	depth    int
 	expanded bool
 	loaded   bool
+	loading  bool
 	children []*workspaceNode
 }
 
@@ -148,6 +149,7 @@ func (d *WorkspaceTree) HandleMsg(msg tea.Msg) Action {
 	case WorkspaceTreeLoadedMsg:
 		if n := d.find(m.Path); n != nil {
 			n.loaded = true
+			n.loading = false
 			n.children = n.children[:0]
 			for _, name := range m.Entries {
 				path := filepath.Join(n.path, name)
@@ -170,7 +172,11 @@ func (d *WorkspaceTree) HandleMsg(msg tea.Msg) Action {
 			d.focus = min(len(d.visible)-1, d.focus+1)
 		case key.Matches(m, d.keyMap.Expand):
 			if n := d.visible[d.focus]; !n.loaded {
-				return ActionCmd{Cmd: func() tea.Msg { return LoadWorkspaceChildren(n.path) }}
+				if !n.loading {
+					n.loading = true
+					path := n.path
+					return ActionCmd{Cmd: func() tea.Msg { return LoadWorkspaceChildren(path) }}
+				}
 			} else if len(n.children) > 0 {
 				n.expanded = true
 				d.rebuildVisible()
