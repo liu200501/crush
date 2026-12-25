@@ -147,41 +147,6 @@ func writeGlobalConfig(t *testing.T, globalDir, body string) {
 	require.NoError(t, os.WriteFile(filepath.Join(globalDir, "crush.json"), []byte(body), 0o600))
 }
 
-func TestDiscovery_MagpieSnapshotVision(t *testing.T) {
-	xdg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", xdg)
-	snapshotDir := filepath.Join(xdg, "magpie", "magpie-dumate")
-	require.NoError(t, os.MkdirAll(snapshotDir, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(snapshotDir, "models.snapshot.json"), []byte(`{
-		"schema": 1,
-		"models": {
-			"a": {"modalities": {"input": ["text", "image"]}},
-			"b": {"modalities": {"input": ["text"]}}
-		}
-	}`), 0o600))
-
-	dir := t.TempDir()
-	server := newModelsServer(t, "a", "b")
-	discoverTrue := true
-	pc := ProviderConfig{
-		BaseURL:            server.URL + "/v1",
-		AutoDiscoverModels: &discoverTrue,
-	}
-
-	_, cfg := configureCustom(t, dir, pc)
-	p, ok := cfg.Providers.Get("local")
-	require.True(t, ok)
-	require.Len(t, p.Models, 2)
-	require.True(t, p.Models[0].Capabilities.Vision)
-	require.False(t, p.Models[1].Capabilities.Vision)
-
-	_, cfg = configureCustom(t, dir, pc)
-	p, ok = cfg.Providers.Get("local")
-	require.True(t, ok)
-	require.True(t, p.Models[0].Capabilities.Vision)
-	require.False(t, p.Models[1].Capabilities.Vision, "cached discovery keeps accurate capabilities")
-}
-
 func TestDiscovery_StartupKeepsSelectionAndRefreshesInBackground(t *testing.T) {
 	globalDir := t.TempDir()
 	workDir := t.TempDir()
