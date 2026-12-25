@@ -3,10 +3,8 @@ package config
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -14,12 +12,13 @@ import (
 
 	"charm.land/catwalk/v3/pkg/catwalk"
 	"github.com/charmbracelet/crush/internal/discover"
-	"github.com/charmbracelet/crush/internal/home"
 )
 
 // discoveryProbeTimeout bounds the inline probe of a provider that has no
 // cached models yet.
 const discoveryProbeTimeout = 3 * time.Second
+
+const discoveryCacheVersion = 1
 
 // discoveryJob is one custom provider whose models come from its /models
 // endpoint.
@@ -33,6 +32,7 @@ type discoveryJob struct {
 // the unresolved config value, so pointing a provider elsewhere invalidates
 // its entry.
 type discoveredModels struct {
+	Version int             `json:"version"`
 	BaseURL string          `json:"base_url"`
 	Models  []catwalk.Model `json:"models"`
 }
@@ -115,8 +115,6 @@ func (s *ConfigStore) probeAndCache(ctx context.Context, jobs []discoveryJob, re
 			}
 			if enricher := discover.GetEnricher(job.providerType); enricher != nil {
 				models, _ = enricher.EnrichModels(ctx, job.cfg, resolver, models)
-			} else {
-				models = applyMagpieVision(job.providerType, models)
 			}
 			slog.Info("Discovered models for provider", "provider", job.id, "count", len(models))
 			s.cacheModels(job, models)
@@ -144,10 +142,10 @@ func (s *ConfigStore) cachedModels(job discoveryJob) ([]catwalk.Model, bool) {
 		return nil, false
 	}
 	entry, _, err := newCache[discoveredModels](path).Get()
-	if err != nil || entry.BaseURL != job.cfg.BaseURL {
+	if err != nil || entry.BaseURL != job.cfg.BaseURL || entry.Version != discoveryCacheVersion {
 		return nil, false
 	}
-	return applyMagpieVision(job.providerType, entry.Models), true
+	return entry.Models, true
 }
 
 func (s *ConfigStore) cacheModels(job discoveryJob, models []catwalk.Model) {
@@ -155,52 +153,10 @@ func (s *ConfigStore) cacheModels(job discoveryJob, models []catwalk.Model) {
 	if path == "" {
 		return
 	}
-	entry := discoveredModels{BaseURL: job.cfg.BaseURL, Models: models}
+	entry := discoveredModels{Version: discoveryCacheVersion, BaseURL: job.cfg.BaseURL, Models: models}
 	if err := newCache[discoveredModels](path).Store(entry); err != nil {
 		slog.Warn("Failed to cache discovered models", "provider", job.id, "error", err)
 	}
-}
-
-type magpieModelSnapshot struct {
-	Models map[string]struct {
-		Modalities struct {
-			Input []string `json:"input"`
-		} `json:"modalities"`
-	} `json:"models"`
-}
-
-func magpieVisionModels() map[string]bool {
-	path := filepath.Join(home.Config(), "magpie", "magpie-dumate", "models.snapshot.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var snapshot magpieModelSnapshot
-	if err := json.Unmarshal(data, &snapshot); err != nil {
-		slog.Warn("Failed to parse magpie model snapshot", "path", path, "error", err)
-		return nil
-	}
-	vision := make(map[string]bool, len(snapshot.Models))
-	for id, m := range snapshot.Models {
-		vision[id] = slices.Contains(m.Modalities.Input, "image")
-	}
-	return vision
-}
-
-func applyMagpieVision(providerType string, models []catwalk.Model) []catwalk.Model {
-	if providerType != "completions" || len(models) == 0 {
-		return models
-	}
-	vision := magpieVisionModels()
-	if len(vision) == 0 {
-		return models
-	}
-	for i := range models {
-		if supports, ok := vision[models[i].ID]; ok {
-			models[i].Capabilities.Vision = supports
-		}
-	}
-	return models
 }
 
 // mergeModels appends the discovered models whose IDs the config does not

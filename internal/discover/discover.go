@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -98,10 +99,16 @@ type Resolver interface {
 
 type modelsResponse struct {
 	Data []struct {
-		ID      string `json:"id"`
-		Object  string `json:"object"`
-		Created int64  `json:"created"`
-		OwnedBy string `json:"owned_by"`
+		ID           string `json:"id"`
+		Object       string `json:"object"`
+		Created      int64  `json:"created"`
+		OwnedBy      string `json:"owned_by"`
+		Modalities   struct {
+			Input []string `json:"input"`
+		} `json:"modalities"`
+		Capabilities struct {
+			Vision *bool `json:"vision"`
+		} `json:"capabilities"`
 	} `json:"data"`
 }
 
@@ -141,9 +148,16 @@ func DiscoverModels(ctx context.Context, cfg Config, resolver Resolver) ([]catwa
 		if _, ok := existing[e.ID]; ok {
 			continue
 		}
+		vision := slices.Contains(e.Modalities.Input, "image")
+		if e.Capabilities.Vision != nil {
+			vision = *e.Capabilities.Vision
+		}
 		result = append(result, catwalk.Model{
 			ID:   e.ID,
 			Name: e.ID,
+			Capabilities: catwalk.Capabilities{
+				Vision: vision,
+			},
 		})
 	}
 

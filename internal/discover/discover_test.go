@@ -73,6 +73,34 @@ func TestDiscoverModels_ExistingModelsWin(t *testing.T) {
 	require.Equal(t, "model-b", models[1].Name)
 }
 
+func TestDiscoverModels_Capabilities(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"data": [
+				{"id": "vision", "modalities": {"input": ["text", "image"]}},
+				{"id": "text", "modalities": {"input": ["text"]}},
+				{"id": "override-off", "modalities": {"input": ["text", "image"]}, "capabilities": {"vision": false}},
+				{"id": "override-on", "capabilities": {"vision": true}}
+			]
+		}`))
+	}))
+	defer server.Close()
+
+	cfg := Config{
+		ID:      "test",
+		BaseURL: server.URL + "/v1",
+	}
+
+	models, err := DiscoverModels(t.Context(), cfg, &mockResolver{})
+	require.NoError(t, err)
+	require.Len(t, models, 4)
+	require.True(t, models[0].Capabilities.Vision)
+	require.False(t, models[1].Capabilities.Vision)
+	require.False(t, models[2].Capabilities.Vision)
+	require.True(t, models[3].Capabilities.Vision)
+}
+
 func TestDiscoverModels_HTTPError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
