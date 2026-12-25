@@ -1960,6 +1960,13 @@ func (m *UI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				cmds = append(cmds, cmd)
 			}
 		}
+	case dialog.WorkspaceTreeLoadedMsg:
+		cmds = append(cmds, m.handleDialogMsg(msg))
+	case sessionRenamedMsg:
+		if m.session != nil {
+			m.session.Title = msg.title
+		}
+		cmds = append(cmds, util.ReportInfo("Session renamed"))
 
 	case tea.KeyPressMsg:
 		if cmd := m.handleKeyPressMsg(msg); cmd != nil {
@@ -2851,7 +2858,12 @@ func (m *UI) handleDialogAction(action dialog.Action) tea.Cmd {
 		if !m.showsSession(msg.Session.ID) {
 			cmds = append(cmds, m.loadSession(msg.Session.ID))
 		}
-
+	case dialog.SessionRenameAction:
+		m.dialog.CloseDialog(dialog.SessionRenameID)
+		cmds = append(cmds, m.renameCurrentSessionCmd(msg.Title))
+	case dialog.WorkspaceOpenAction:
+		m.dialog.CloseDialog(dialog.WorkspaceTreeID)
+		cmds = append(cmds, m.openNewCrushInDirCmd(msg.Dir))
 	// Open dialog message.
 	case dialog.ActionOpenDialog:
 		m.dialog.CloseDialog(dialog.CommandsID)
@@ -3821,6 +3833,16 @@ func (m *UI) handleKeyPressMsg(msg tea.KeyPressMsg) tea.Cmd {
 			return true
 		case key.Matches(msg, m.keyMap.Sessions):
 			if cmd := m.openSessionsDialog(); cmd != nil {
+				cmds = append(cmds, cmd)
+			}
+			return true
+		case key.Matches(msg, m.keyMap.RenameSession):
+			if cmd := m.openSessionRenameDialog(); cmd != nil {
+				cmds = append(cmds, cmd)
+			}
+			return true
+		case key.Matches(msg, m.keyMap.Workspaces):
+			if cmd := m.openWorkspaceTreeDialog(); cmd != nil {
 				cmds = append(cmds, cmd)
 			}
 			return true
@@ -4930,6 +4952,8 @@ func (m *UI) FullHelp() [][]key.Binding {
 			commands,
 			k.Models,
 			k.Sessions,
+			k.RenameSession,
+			k.Workspaces,
 			k.ToggleYolo,
 		)
 		if hasSession {
@@ -6982,6 +7006,61 @@ func (m *UI) openSessionsDialog() tea.Cmd {
 	picker := dialog.NewSessionsLoading(m.com)
 	m.dialog.OpenDialog(picker)
 	return m.listSessionsCmd(picker)
+}
+
+func (m *UI) openSessionRenameDialog() tea.Cmd {
+	if !m.hasSession() {
+		return util.ReportWarn("No active session to rename")
+	}
+	if m.dialog.ContainsDialog(dialog.SessionRenameID) {
+		m.dialog.BringToFront(dialog.SessionRenameID)
+		return nil
+	}
+	m.dialog.OpenDialog(dialog.NewSessionRename(m.com, m.session.Title))
+	return nil
+}
+
+type sessionRenamedMsg struct {
+	title string
+}
+
+func (m *UI) renameCurrentSessionCmd(title string) tea.Cmd {
+	if m.session == nil {
+		return nil
+	}
+	sessionID := m.session.ID
+	return func() tea.Msg {
+		if _, err := m.com.Workspace.RenameSession(context.Background(), sessionID, title); err != nil {
+			return util.NewErrorMsg(err)
+		}
+		return sessionRenamedMsg{title: title}
+	}
+}
+
+func (m *UI) openWorkspaceTreeDialog() tea.Cmd {
+	if m.dialog.ContainsDialog(dialog.WorkspaceTreeID) {
+		m.dialog.BringToFront(dialog.WorkspaceTreeID)
+		return nil
+	}
+	tree := dialog.NewWorkspaceTree(m.com, m.com.Workspace.WorkingDir())
+	m.dialog.OpenDialog(tree)
+	root := tree.RootPath()
+	return func() tea.Msg { return dialog.LoadWorkspaceChildren(root) }
+}
+
+func (m *UI) openNewCrushInDirCmd(dir string) tea.Cmd {
+	exe, err := os.Executable()
+	if err != nil {
+		return util.ReportError(err)
+	}
+	cmd := exec.Command(exe)
+	cmd.Dir = dir
+	return tea.ExecProcess(cmd, func(err error) tea.Msg {
+		if err != nil {
+			return util.NewErrorMsg(err)
+		}
+		return nil
+	})
 }
 
 // listSessionsCmd lists the sessions for picker. The timeout keeps a server
